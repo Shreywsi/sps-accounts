@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from django_filters.rest_framework import DjangoFilterBackend
+from django.db import transaction
 from django.utils import timezone
 import cloudinary.uploader
 import logging
@@ -102,6 +103,7 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
         instance.delete()
 
     @action(detail=True, methods=["post"])
+    @transaction.atomic
     def approve(self, request, pk=None):
         payment = self.get_object()
 
@@ -133,6 +135,8 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
 
         # This is the actual month-by-month ledger update - approving a
         # MONTHLY payment is what moves that month from pending to paid.
+        # Only APPROVED payments ever reach this line - PENDING/REJECTED
+        # payments never touch amount_paid (see perform_create/reject).
         if payment.monthly_fee_record_id:
             record = payment.monthly_fee_record
             record.amount_paid += Decimal(str(payment.amount))
@@ -151,6 +155,7 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
         return Response({"message": "Payment approved successfully"})
 
     @action(detail=True, methods=["post"])
+    @transaction.atomic
     def reject(self, request, pk=None):
         payment = self.get_object()
 
@@ -167,6 +172,9 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
         payment.reviewed_at = timezone.now()
         payment.save()
 
+        # Rejected payments never touched amount_paid in the first place
+        # (that only happens on approve), so there's nothing to undo on
+        # the MonthlyFeeRecord here - it simply never counted.
         log_activity(
             actor=request.user,
             action_type="REJECT_PAYMENT",

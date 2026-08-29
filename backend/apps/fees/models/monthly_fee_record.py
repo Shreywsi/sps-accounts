@@ -77,7 +77,15 @@ class MonthlyFeeRecord(models.Model):
 
     def recalculate(self, save=True):
         """Recompute balance/status from amount_paid. Call after any change
-        to amount_paid (payment approval, adjustment, refund)."""
+        to amount_paid (payment approval, adjustment, refund).
+
+        Callers (SimplePaymentViewSet.approve, PaymentAdjustmentViewSet)
+        mutate self.amount_paid in memory *before* calling this, so
+        amount_paid has to be in update_fields below alongside
+        balance/status - otherwise the balance/status written to the DB
+        would reflect a new amount_paid that itself was never saved,
+        leaving the row permanently out of sync with its own balance.
+        """
         self.balance = self.expected_amount - self.amount_paid
 
         if self.balance <= 0:
@@ -90,7 +98,7 @@ class MonthlyFeeRecord(models.Model):
             self.status = "PENDING"
 
         if save:
-            self.save(update_fields=["balance", "status", "updated_at"])
+            self.save(update_fields=["amount_paid", "balance", "status", "updated_at"])
 
     @classmethod
     def generate_for_student(cls, student, year, month):

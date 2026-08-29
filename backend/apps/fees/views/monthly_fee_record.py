@@ -26,7 +26,54 @@ class MonthlyFeeRecordViewSet(viewsets.ReadOnlyModelViewSet):
     def get_permissions(self):
         if self.action == "generate":
             return [IsAdminRole()]
+        # get_or_create is used by the live fee-collection flow (an
+        # operator collecting a payment for a month that doesn't have a
+        # ledger row yet), so it needs the same access as reading the
+        # ledger - not admin-only like the bulk `generate` action above.
         return [IsAdminOrOperator()]
+
+    @action(detail=False, methods=["post"])
+    def get_or_create(self, request):
+        """
+        Return the MonthlyFeeRecord for (student, year, month), creating
+        it first if it doesn't exist yet.
+
+        This is the single month equivalent of `generate` above, reusing
+        the same underlying MonthlyFeeRecord.generate_for_student - it
+        does not introduce a second fee-generation mechanism. It exists
+        so the fee-collection screen never has to fail just because
+        nobody ran `generate` for this student/year yet, without
+        operators needing the admin-only bulk `generate` action.
+
+        Idempotent and safe to call repeatedly: get_or_create underneath
+        never overwrites amount_paid/status on a row that already has
+        payment history (see MonthlyFeeRecord.generate_for_student).
+        """
+        student_id = request.data.get("student")
+        year = request.data.get("year")
+        month = request.data.get("month")
+
+        if not student_id or not year or not month:
+            raise ValidationError({"detail": "student, year and month are required"})
+
+        try:
+            year = int(year)
+            month = int(month)
+        except (TypeError, ValueError):
+            raise ValidationError({"detail": "year and month must be numbers"})
+
+        if month < 1 or month > 12:
+            raise ValidationError({"month": "Must be between 1 and 12"})
+
+        try:
+            student = Student.objects.get(pk=student_id)
+        except Student.DoesNotExist:
+            raise ValidationError({"student": "No such student"})
+
+        record, created = MonthlyFeeRecord.generate_for_student(student, year, month)
+
+        serializer = self.get_serializer(record)
+        return Response(serializer.data, status=201 if created else 200)
 
     @action(detail=False, methods=["post"])
     def generate(self, request):

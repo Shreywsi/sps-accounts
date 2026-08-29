@@ -84,10 +84,15 @@ class SimplePaymentSerializer(serializers.ModelSerializer):
         record = attrs.get("monthly_fee_record")
         payment_type = attrs.get("payment_type", "MONTHLY")
 
-        # Make monthly_fee_record optional to allow one-time payments
+        # A MONTHLY payment has to say which month it's for, or it can
+        # never move that month's MonthlyFeeRecord out of PENDING once
+        # approved - the ledger would silently stay out of sync with what
+        # was actually collected. ANNUAL/CAB/ADDITIONAL/OTHER payments
+        # aren't tied to a specific month, so they're unaffected.
         if payment_type == "MONTHLY" and record is None:
-            # Allow monthly payments without ledger record for now
-            pass
+            raise serializers.ValidationError(
+                {"monthly_fee_record": "A monthly payment must be linked to a ledger month."}
+            )
 
         if record is not None:
             try:

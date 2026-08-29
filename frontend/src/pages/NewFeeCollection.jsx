@@ -11,7 +11,12 @@ import {
   createStudentFeeAssignment,
   getActiveFeeSession,
 } from "../api/feeStructure";
-import { recordMonthlyPayment } from "../api/fees";
+import { recordMonthlyPayment, getOrCreateMonthlyRecord } from "../api/fees";
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 export default function NewFeeCollection() {
   const [searchParams] = useSearchParams();
@@ -31,11 +36,21 @@ export default function NewFeeCollection() {
   const [selectedUniformItems, setSelectedUniformItems] = useState({});
 
   // Payment
+  const now = new Date();
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [transactionRef, setTransactionRef] = useState("");
   const [installments, setInstallments] = useState(1);
   const [notes, setNotes] = useState("");
+
+  // Monthly ledger - which month this payment is for, and that month's
+  // MonthlyFeeRecord (expected/paid/balance/status). A payment can't be
+  // submitted until this is loaded, since the backend now requires
+  // monthly_fee_record on every MONTHLY payment.
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [monthlyRecord, setMonthlyRecord] = useState(null);
+  const [loadingRecord, setLoadingRecord] = useState(false);
 
   // UI state
   const [showFeeDetails, setShowFeeDetails] = useState(false);
@@ -74,6 +89,31 @@ export default function NewFeeCollection() {
       return null;
     }
   };
+
+  const loadMonthlyRecord = async (studentId, year, month) => {
+    if (!studentId) return;
+
+    try {
+      setLoadingRecord(true);
+      const res = await getOrCreateMonthlyRecord(studentId, year, month);
+      setMonthlyRecord(res.data);
+    } catch (error) {
+      toast.error("Failed to load this month's ledger record");
+      console.error(error);
+      setMonthlyRecord(null);
+    } finally {
+      setLoadingRecord(false);
+    }
+  };
+
+  // Re-fetch the ledger record whenever the selected student, year, or
+  // month changes - this is what keeps "expected / paid / balance" in
+  // sync with which month the operator is actually about to collect for.
+  useEffect(() => {
+    if (selectedStudent) {
+      loadMonthlyRecord(selectedStudent.id, selectedYear, selectedMonth);
+    }
+  }, [selectedStudent, selectedYear, selectedMonth]);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
@@ -245,10 +285,25 @@ export default function NewFeeCollection() {
       return;
     }
 
+    if (!monthlyRecord) {
+      toast.error("Still loading this month's fee record - please wait a moment and try again");
+      return;
+    }
+
+    if (parseFloat(paymentAmount) > parseFloat(monthlyRecord.balance)) {
+      toast.error(
+        `Payment amount can't exceed the outstanding balance for ${MONTH_NAMES[selectedMonth - 1]} (₹${monthlyRecord.balance})`
+      );
+      return;
+    }
+
     try {
       setLoading(true);
 
-      // Create payment
+      // Create payment - linked to the specific month's ledger record, so
+      // once an admin approves it, MonthlyFeeRecord.amount_paid actually
+      // moves. It stays PENDING (and the ledger balance shown here stays
+      // unchanged) until that approval happens.
       await recordMonthlyPayment({
         student: selectedStudent.id,
         payment_type: "MONTHLY",
@@ -256,12 +311,18 @@ export default function NewFeeCollection() {
         payment_method: paymentMethod,
         transaction_reference: transactionRef,
         notes: notes,
+        monthly_fee_record: monthlyRecord.id,
       });
 
-      toast.success("Payment recorded successfully");
+      toast.success("Payment recorded - awaiting admin approval");
       setShowReceipt(true);
+
+      // Refresh so the "already paid" figure includes this payment's
+      // pending state where the ledger serializer surfaces it, even
+      // though amount_paid itself won't move until it's approved.
+      await loadMonthlyRecord(selectedStudent.id, selectedYear, selectedMonth);
     } catch (error) {
-      toast.error("Failed to record payment");
+      toast.error(error?.response?.data?.monthly_fee_record?.[0] || "Failed to record payment");
       console.error(error);
     } finally {
       setLoading(false);
@@ -490,6 +551,63 @@ export default function NewFeeCollection() {
             </div>
           </div>
 
+          {/* Monthly Ledger - which month this payment applies to */}
+          <div className="bg-white border rounded-lg p-6">
+            <h3 className="text-lg font-semibold mb-4">Month</h3>
+
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Month</label>
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                  className="w-full border rounded-md px-3 py-2"
+                >
+                  {MONTH_NAMES.map((name, idx) => (
+                    <option key={name} value={idx + 1}>{name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Year</label>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                  className="w-full border rounded-md px-3 py-2"
+                >
+                  {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {loadingRecord && (
+              <p className="text-sm text-gray-500">Loading {MONTH_NAMES[selectedMonth - 1]} {selectedYear} fee record...</p>
+            )}
+
+            {!loadingRecord && monthlyRecord && (
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div>
+                  <span className="text-gray-500 block">Expected</span>
+                  <span className="font-semibold">₹{monthlyRecord.expected_amount}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">Paid (approved only)</span>
+                  <span className="font-semibold">₹{monthlyRecord.amount_paid}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">Outstanding</span>
+                  <span className="font-semibold">₹{monthlyRecord.balance}</span>
+                </div>
+                <div className="col-span-3 text-gray-500">
+                  <Info size={14} className="inline mr-1" />
+                  Status: {monthlyRecord.status}. Payments recorded here stay pending until an admin approves them.
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Payment Form */}
           <div className="bg-white border rounded-lg p-6">
             <h3 className="text-lg font-semibold mb-4">Payment</h3>
@@ -567,7 +685,7 @@ export default function NewFeeCollection() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || loadingRecord || !monthlyRecord}
                 className="w-full bg-blue-600 text-white py-3 rounded-md font-medium disabled:opacity-50"
               >
                 {loading ? "Processing..." : "Collect Payment"}

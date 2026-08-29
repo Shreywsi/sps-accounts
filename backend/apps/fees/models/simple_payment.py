@@ -195,6 +195,28 @@ class SimplePayment(models.Model):
         return payment_day > due_day
 
     @property
+    def days_late(self):
+        """
+        Number of days after the school-wide due day this payment was
+        made; 0 if paid on or before the due day.
+
+        SimplePaymentViewSet.perform_create snapshots this onto
+        late_fee_days at creation time, same as late_fee_amount is
+        snapshotted onto late_fee_charged - so a later change to
+        FeeSettings can't rewrite the days/charge on an
+        already-recorded receipt.
+        """
+        if not self.is_late:
+            return 0
+
+        from apps.fees.models.fee_settings import FeeSettings
+
+        due_day = FeeSettings.get_solo().fee_due_day
+        payment_day = self.payment_date.day
+
+        return payment_day - due_day
+
+    @property
     def late_fee_amount(self):
         """
         Calculate late fee based on the number of days late, using the
@@ -206,8 +228,5 @@ class SimplePayment(models.Model):
         from apps.fees.models.fee_settings import FeeSettings
 
         settings = FeeSettings.get_solo()
-        due_day = settings.fee_due_day
-        payment_day = self.payment_date.day
-        days_late = payment_day - due_day
 
-        return float(settings.late_fee_per_day) * days_late
+        return float(settings.late_fee_per_day) * self.days_late

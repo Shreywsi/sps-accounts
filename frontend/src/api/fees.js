@@ -56,6 +56,13 @@ export const getStudentLedger = (studentId, year) =>
 export const generateLedgerYear = (studentId, year) =>
   API.post("/fees/ledger/generate/", { student: studentId, year });
 
+// Single-month equivalent of generateLedgerYear, open to operators (not
+// admin-only): returns the existing MonthlyFeeRecord for (student, year,
+// month) or creates it first if it doesn't exist yet. Use this before
+// recording a monthly payment so there's always a record to attach it to.
+export const getOrCreateMonthlyRecord = (studentId, year, month) =>
+  API.post("/fees/ledger/get_or_create/", { student: studentId, year, month });
+
 // Operator entry -> goes to PENDING, admin must approve/reject before it
 // affects any balance.
 export const recordMonthlyPayment = (data) =>
