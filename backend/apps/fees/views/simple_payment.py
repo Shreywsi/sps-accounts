@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -10,6 +12,7 @@ import cloudinary.uploader
 import logging
 
 from apps.fees.models.simple_payment import SimplePayment
+from apps.fees.models.monthly_fee_record import MonthlyFeeRecord
 from apps.fees.serializers.simple_payment_serializer import SimplePaymentSerializer
 from apps.students.permissions import IsAdminOrOperator, IsAdminRole
 from apps.activity.services import log_activity
@@ -36,7 +39,70 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
             return [IsAdminRole()]
         return [IsAdminOrOperator()]
 
+    @transaction.atomic
     def perform_create(self, serializer):
+        """
+        Wrapped in a DB transaction and, for MONTHLY payments, guarded by
+        a row lock on the MonthlyFeeRecord.
+
+        Why the lock is needed: the serializer's `validate()` already
+        checks `amount <= record.balance`, but that check reads the
+        record *before* the transaction commits. If two requests for the
+        same MonthlyFeeRecord arrive at (almost) the same instant, both
+        can pass that check against the same stale balance and both
+        create a PENDING payment - e.g. two ₹5,000 payments against a
+        ₹5,000 outstanding balance. Locking the row here with
+        select_for_update() serializes concurrent submissions for the
+        same ledger row: the second request blocks until the first
+        commits, then re-reads the row (with its now-updated pending
+        total) before deciding whether to allow the second payment.
+
+        This does not change amount_paid - only APPROVED payments do
+        that (see `approve` below). It only prevents two PENDING
+        payments from *jointly* covering more than the outstanding
+        approved balance.
+        """
+        record = serializer.validated_data.get("monthly_fee_record")
+        payment_type = serializer.validated_data.get("payment_type", "MONTHLY")
+        amount = Decimal(str(serializer.validated_data.get("amount")))
+
+        if payment_type == "MONTHLY" and record is not None:
+            # Lock this ledger row for the duration of the transaction.
+            record = MonthlyFeeRecord.objects.select_for_update().get(pk=record.pk)
+
+            outstanding = record.expected_amount - record.amount_paid
+
+            if outstanding <= 0:
+                raise ValidationError(
+                    {"amount": "This month's fee is already fully paid."}
+                )
+
+            pending_total = sum(
+                (p.amount for p in record.payments.filter(status="PENDING")),
+                Decimal("0.00"),
+            )
+
+            if pending_total >= outstanding:
+                raise ValidationError(
+                    {
+                        "amount": (
+                            f"A pending payment of ₹{pending_total} already covers "
+                            f"this month's outstanding balance of ₹{outstanding}. "
+                            "Wait for admin approval before submitting another payment."
+                        )
+                    }
+                )
+
+            if amount > outstanding:
+                raise ValidationError(
+                    {
+                        "amount": (
+                            f"Amount (₹{amount}) exceeds the outstanding balance "
+                            f"(₹{outstanding}) for {record.month}/{record.year}."
+                        )
+                    }
+                )
+
         # Generate receipt number server-side - operators never get to
         # choose it, so it can't be duplicated or spoofed to look like an
         # existing receipt.
@@ -105,23 +171,86 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     @transaction.atomic
     def approve(self, request, pk=None):
-        payment = self.get_object()
+        # Lock the payment row itself first so two concurrent approve
+        # calls against the *same payment* can't both proceed (the second
+        # blocks here until the first commits, then sees status
+        # already == "APPROVED" below).
+        payment = SimplePayment.objects.select_for_update().get(pk=self.get_object().pk)
 
         if payment.status == "APPROVED":
             return Response({"message": "Payment already approved"})
 
-        # Separation of duties: whoever recorded the payment can't also be
-        # the one who signs off on it. Enforced server-side so it can't be
-        # bypassed by calling the API directly.
+        # Separation of duties:
+        # The person who recorded a payment cannot approve it.
         if payment.received_by_id == request.user.id:
-            raise PermissionDenied("You can't approve a payment you recorded yourself.")
+            raise PermissionDenied(
+                "You can't approve a payment you recorded yourself."
+            )
 
+        # ---------------------------------------------------------
+        # Validate the monthly ledger BEFORE changing payment status.
+        # Lock the MonthlyFeeRecord row too: this is what prevents two
+        # different PENDING payments for the same month from both being
+        # approved concurrently and jointly overshooting expected_amount
+        # (each approve() call re-reads amount_paid only after acquiring
+        # the lock, so the second call sees the first call's update).
+        # ---------------------------------------------------------
+        record = None
+        if payment.monthly_fee_record_id:
+            record = MonthlyFeeRecord.objects.select_for_update().get(
+                pk=payment.monthly_fee_record_id
+            )
+
+        if payment.payment_type == "MONTHLY":
+            if not record:
+                raise ValidationError(
+                    {
+                        "monthly_fee_record": (
+                            "A monthly payment must be linked to a monthly fee record."
+                        )
+                    }
+                )
+
+            outstanding = record.expected_amount - record.amount_paid
+
+            if outstanding <= 0:
+                raise ValidationError(
+                    {
+                        "amount": (
+                            f"This month's fee is already fully paid. "
+                            f"Expected ₹{record.expected_amount}, "
+                            f"already paid ₹{record.amount_paid}."
+                        )
+                    }
+                )
+
+            payment_amount = Decimal(str(payment.amount))
+
+            if payment_amount > outstanding:
+                raise ValidationError(
+                    {
+                        "amount": (
+                            f"Payment of ₹{payment.amount} exceeds the "
+                            f"remaining monthly balance of ₹{outstanding}."
+                        )
+                    }
+                )
+
+        # ---------------------------------------------------------
+        # Approve payment
+        # ---------------------------------------------------------
         payment.status = "APPROVED"
         payment.reviewed_by = request.user
         payment.reviewed_at = timezone.now()
-        payment.save()
+        payment.save(
+            update_fields=[
+                "status",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+            ]
+        )
 
-        from decimal import Decimal
         student = payment.student
 
         if payment.payment_type == "ANNUAL":
@@ -131,28 +260,40 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
             student.last_payment_date = payment.payment_date
 
         student.update_fee_status()
-        student.save(update_fields=["total_fee_paid", "last_payment_date", "fee_status", "annual_fee_paid", "updated_at"])
 
-        # This is the actual month-by-month ledger update - approving a
-        # MONTHLY payment is what moves that month from pending to paid.
-        # Only APPROVED payments ever reach this line - PENDING/REJECTED
-        # payments never touch amount_paid (see perform_create/reject).
-        if payment.monthly_fee_record_id:
-            record = payment.monthly_fee_record
+        student.save(
+            update_fields=[
+                "total_fee_paid",
+                "last_payment_date",
+                "fee_status",
+                "annual_fee_paid",
+                "updated_at",
+            ]
+        )
+
+        # ---------------------------------------------------------
+        # Update monthly ledger only after successful approval
+        # ---------------------------------------------------------
+        if record is not None:
             record.amount_paid += Decimal(str(payment.amount))
             record.recalculate()
 
         log_activity(
             actor=request.user,
             action_type="APPROVE_PAYMENT",
-            description=f"Payment approved: {payment.receipt_number} - {payment.amount}",
+            description=(
+                f"Payment approved: "
+                f"{payment.receipt_number} - {payment.amount}"
+            ),
             target_model="SimplePayment",
             target_id=payment.id,
             target_description=str(payment),
             request=request,
         )
 
-        return Response({"message": "Payment approved successfully"})
+        return Response(
+            {"message": "Payment approved successfully"}
+        )
 
     @action(detail=True, methods=["post"])
     @transaction.atomic

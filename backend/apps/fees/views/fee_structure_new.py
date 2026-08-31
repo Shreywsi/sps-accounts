@@ -343,13 +343,17 @@ class StudentFeeAssignmentViewSet(viewsets.ModelViewSet):
                 })
 
             # Create assignment
-            assignment = StudentFeeAssignment.objects.create(
+            # Reuse existing assignment if one already exists for this
+            # student/session. The database enforces this pair as unique.
+            assignment, created = StudentFeeAssignment.objects.get_or_create(
                 student=student,
                 session=session,
-                boarding_type=boarding_type,
-                fee_heads=fee_heads,
-                created_from_template=True,
-                last_modified_by=request.user
+                defaults={
+                    "boarding_type": boarding_type,
+                    "fee_heads": fee_heads,
+                    "created_from_template": True,
+                    "last_modified_by": request.user,
+                },
             )
 
             serializer = self.get_serializer(assignment)

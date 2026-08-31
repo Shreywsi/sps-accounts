@@ -9,6 +9,7 @@ import {
   Receipt,
   MessageSquare,
   ClipboardCheck,
+  ClipboardList,
   FolderKanban,
   Wallet,
 } from "lucide-react";
@@ -22,7 +23,8 @@ const menu = [
   { name: "Events", path: "/admin/events", icon: FolderKanban },
   { name: "Messages", path: "/messages", icon: MessageSquare },
   { name: "Pending Operators", path: "/pending-users", icon: UserCheck },
-  { name: "Transaction Approvals", path: "/admin/approvals", icon: ClipboardCheck },
+  { name: "Fee Payment Reviews", path: "/admin/fee-review", icon: ClipboardList },
+
 ];
 
 

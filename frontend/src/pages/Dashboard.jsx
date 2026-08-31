@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import {
   Users,
   Wallet,
+  Clock,
+  ChevronRight,
 } from "lucide-react";
 
 import { getDashboardData } from "../api/fees";
@@ -53,6 +55,8 @@ export default function Dashboard() {
     },
   ];
 
+  const pendingPayments = data?.pending_payments ?? 0;
+
   return (
     <div className="space-y-6">
       <div>
@@ -65,6 +69,7 @@ export default function Dashboard() {
         </p>
       </div>
 
+      {/* Main dashboard cards */}
       <div
         className="
           grid
@@ -82,6 +87,54 @@ export default function Dashboard() {
             onClick={card.onClick}
           />
         ))}
+      </div>
+
+      {/* Fee payment approval section */}
+      <div
+        className="
+          bg-white
+          border
+          border-yellow-200
+          rounded-lg
+          p-5
+          cursor-pointer
+          hover:border-yellow-400
+          hover:bg-yellow-50
+          transition
+        "
+        onClick={() => navigate("/admin/fee-review")}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-yellow-100 rounded-lg">
+              <Clock
+                size={24}
+                className="text-yellow-700"
+              />
+            </div>
+
+            <div>
+              <p className="text-sm text-gray-500">
+                Fee Payments Awaiting Approval
+              </p>
+
+              <p className="text-2xl font-bold text-gray-900 mt-1">
+                {pendingPayments}
+              </p>
+
+              <p className="text-sm text-gray-500 mt-1">
+                {pendingPayments === 0
+                  ? "No fee payments are waiting for review."
+                  : "Operator-recorded payments are waiting for admin verification."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-blue-600 font-medium">
+            <span>Review Payments</span>
+            <ChevronRight size={20} />
+          </div>
+        </div>
       </div>
 
       <UnpaidStudents />

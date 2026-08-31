@@ -86,12 +86,24 @@ class FinancialDashboardAPIView(APIView):
         # Calculate net income
         net_income = monthly_income - monthly_expenses
 
-        # Get pending payments (only for admin to review)
-        pending_payments = 0
+        # Payment review statistics
+        # All admins can see the total number of payments waiting for review.
+        # Operators see how many of THEIR recorded payments are still pending.
+        pending_payments = SimplePayment.objects.filter(
+            status="PENDING"
+        ).count()
+
+        my_pending_payments = SimplePayment.objects.filter(
+            status="PENDING",
+            received_by=request.user
+        ).count()
+
         rejected_payments = 0
+
         if request.user.role == "ADMIN":
-            pending_payments = SimplePayment.objects.filter(status="PENDING").count()
-            rejected_payments = SimplePayment.objects.filter(status="REJECTED").count()
+            rejected_payments = SimplePayment.objects.filter(
+                status="REJECTED"
+            ).count()
 
         # Get payment breakdown by type
         payment_breakdown = income_queryset.values('payment_type').annotate(
@@ -163,7 +175,8 @@ class FinancialDashboardAPIView(APIView):
             "monthly_expenses": float(monthly_expenses),
             "net_income": float(net_income),
             "pending_payments": pending_payments,
-            "rejected_payments": rejected_payments,
+"my_pending_payments": my_pending_payments,
+"rejected_payments": rejected_payments,
             "payment_breakdown": [
                 {
                     "payment_type": item["payment_type"],

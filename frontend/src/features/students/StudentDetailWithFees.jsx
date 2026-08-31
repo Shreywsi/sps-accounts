@@ -16,7 +16,7 @@ import {
 import API from "../../api/axios";
 import toast from "react-hot-toast";
 import StudentForm from "../../components/students/StudentForm";
-import FeeCollectionPanel from "../../components/fees/FeeCollectionPanel";
+import StudentFeeLedger from "../../components/operator/StudentFeeLedger";
 
 const InfoField = ({ icon: Icon, label, value }) => (
   <div className="p-4 bg-gray-50 rounded-lg">
@@ -178,27 +178,31 @@ const StudentDetailWithFees = () => {
         )}
       </div>
 
-      {/* Fees - embedded directly here (not a separate page) so it's
-          always right under the student it belongs to. It reads
-          whatever fee structure is currently defined for this
-          student's class, so editing the fee structure elsewhere
-          shows up here automatically - same panel used on the
-          standalone Fee Collection page, just embedded instead of
-          navigated to. */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Fees</h2>
-          <button
-            onClick={() => setShowFees(!showFees)}
-            className="text-blue-600 hover:text-blue-800 text-sm flex items-center gap-1"
-          >
-            {showFees ? "Hide" : "Show"}
-            {showFees ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-        </div>
+      {/* Fees */}
+<div className="bg-white rounded-lg shadow p-6">
+  <div className="flex items-center justify-between mb-4">
+    <h2 className="text-xl font-bold text-gray-900">
+      Fees
+    </h2>
 
-        {showFees && <FeeCollectionPanel student={student} />}
-      </div>
+    <button
+      onClick={() => setShowFees(!showFees)}
+      className="text-blue-600 hover:text-blue-800 text-sm flex items-center gap-1"
+    >
+      {showFees ? "Hide" : "Show"}
+
+      {showFees ? (
+        <ChevronUp className="w-4 h-4" />
+      ) : (
+        <ChevronDown className="w-4 h-4" />
+      )}
+    </button>
+  </div>
+
+  {showFees && (
+    <StudentFeeLedger student={student} />
+  )}
+</div>
 
       {/* Edit Personal Information Modal */}
       {showEditPersonalModal && (

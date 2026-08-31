@@ -21,7 +21,8 @@ import OperatorDashboard from "../pages/operator/OperatorDashboard";
 import OperatorStudents from "../pages/operator/OperatorStudents";
 
 import OperatorLedgerSheet from '../pages/operator/OperatorLedgerSheet';
-import AdminApprovals from '../pages/AdminApprovals';
+
+import AdminFeeReview from "../pages/AdminFeeReview";
 
 import OperatorEvents from '../pages/operator/OperatorEvents';
 import OperatorEventDetail from '../pages/operator/OperatorEventDetail';
@@ -239,12 +240,13 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+
       <Route
-        path="/admin/approvals"
+        path="/admin/fee-review"
         element={
           <ProtectedRoute allowedRole="ADMIN">
             <AdminLayout>
-              <AdminApprovals />
+              <AdminFeeReview />
             </AdminLayout>
           </ProtectedRoute>
         }
