@@ -20,8 +20,6 @@ import RoleLayout from "../layouts/RoleLayout";
 import OperatorDashboard from "../pages/operator/OperatorDashboard";
 import OperatorStudents from "../pages/operator/OperatorStudents";
 
-import OperatorLedgerSheet from '../pages/operator/OperatorLedgerSheet';
-
 import AdminFeeReview from "../pages/AdminFeeReview";
 
 import OperatorEvents from '../pages/operator/OperatorEvents';
@@ -218,17 +216,6 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/operator/ledger"
-        element={
-          <ProtectedRoute allowedRole="OPERATOR">
-            <OperatorLayout>
-              <OperatorLedgerSheet />
-            </OperatorLayout>
-          </ProtectedRoute>
-        }
-      />
-
       <Route
         path="/operator/events"
         element={

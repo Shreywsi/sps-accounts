@@ -1,7 +1,6 @@
 import {
   LayoutDashboard,
   Users,
-  Receipt,
   LogOut,
   FolderKanban,
   Wallet,
@@ -20,7 +19,6 @@ const menu = [
   { key: "nav.students", path: "/operator/students", icon: Users },
   { key: "nav.feeStructure", path: "/fee-structure", icon: Wallet },
   { key: "nav.feeSheet", path: "/operator/fee-sheet", icon: Table2 },
-  { key: "nav.expenses", path: "/operator/ledger", icon: Receipt },
   { key: "nav.books", path: "/operator/books", icon: BookOpen },
   { key: "nav.events", path: "/operator/events", icon: FolderKanban },
 ];

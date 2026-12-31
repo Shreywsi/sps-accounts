@@ -123,7 +123,7 @@ export default function OperatorDashboard() {
           {t("dashboard.quickActions")}
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
           <a
             href="/operator/students"
             className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
@@ -143,13 +143,6 @@ export default function OperatorDashboard() {
             className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
           >
             → {t("dashboard.manageEvents")}
-          </a>
-
-          <a
-            href="/operator/ledger"
-            className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
-          >
-            → {t("dashboard.viewExpenses")}
           </a>
         </div>
       </div>
