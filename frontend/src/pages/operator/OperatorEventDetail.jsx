@@ -67,7 +67,7 @@ export default function OperatorEventDetail() {
         setComments(commentsRes.data.results || commentsRes.data);
         setEditRequests(editRequestsRes.data.results || editRequestsRes.data);
       })
-      .catch((err) => {
+      .catch(() => {
         if (!ignore) setError("Couldn't load this event.");
       })
       .finally(() => {
@@ -130,7 +130,7 @@ export default function OperatorEventDetail() {
     try {
       await updateEvent(eventId, { status: "SUBMITTED" });
       reload();
-    } catch (err) {
+    } catch {
       alert("Failed to submit event. Please try again.");
     }
   };

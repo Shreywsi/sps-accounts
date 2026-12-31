@@ -10,7 +10,3 @@ export const markNotificationRead = (id) =>
 
 export const markAllNotificationsRead = () =>
   API.post("/notifications/mark_all_read/");
-
-export const getMessages = () => API.get("/messages/");
-
-export const sendMessage = (data) => API.post("/messages/", data);

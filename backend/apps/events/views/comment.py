@@ -1,7 +1,9 @@
 from rest_framework import viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 
 from apps.events.models import EventComment
+from apps.events.permissions import can_edit_event
 from apps.events.serializers import EventCommentSerializer
 from apps.notifications.utils import notify
 
@@ -25,8 +27,10 @@ class EventCommentViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        event = serializer.validated_data["event"]
+        if self.request.user.role != "ADMIN" and event.created_by_id != self.request.user.id:
+            raise PermissionDenied("You can only comment on your own events.")
         comment = serializer.save(author=self.request.user)
-        event = comment.event
 
         # Notify "the other side" of the conversation.
         if self.request.user.role == "ADMIN":
@@ -47,3 +51,20 @@ class EventCommentViewSet(viewsets.ModelViewSet):
                 message=f"{self.request.user.username} commented on '{event.name}'.",
                 link="/admin/events",
             )
+
+    def perform_update(self, serializer):
+        comment = self.get_object()
+        if self.request.user.role != "ADMIN" and (
+            comment.author_id != self.request.user.id
+            or not can_edit_event(self.request.user, comment.event)
+        ):
+            raise PermissionDenied("You cannot edit this comment.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if self.request.user.role != "ADMIN" and (
+            instance.author_id != self.request.user.id
+            or not can_edit_event(self.request.user, instance.event)
+        ):
+            raise PermissionDenied("You cannot delete this comment.")
+        instance.delete()

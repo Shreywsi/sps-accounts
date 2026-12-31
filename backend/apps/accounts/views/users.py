@@ -2,6 +2,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.accounts.models import User
 from apps.students.permissions import IsAdminRole
@@ -58,6 +59,38 @@ class ApproveUserView(APIView):
         user.is_active = True
         user.save()
 
+        # Automatically add/update this operator in the Employees (Salary) section
+        if user.role == User.Role.OPERATOR:
+            from apps.staff.models import Employee, StaffCategory
+            from apps.staff.views import _ensure_default_categories
+
+            _ensure_default_categories()
+            category_id = request.data.get("category")
+            designation = (request.data.get("designation") or "").strip() or "Accountant"
+
+            category = None
+            if category_id:
+                category = StaffCategory.objects.filter(pk=category_id).first()
+            if category is None:
+                category = (
+                    StaffCategory.objects.filter(name__icontains="Non-Teaching").first()
+                    or StaffCategory.objects.first()
+                )
+
+            full_name = f"{user.first_name} {user.last_name}".strip() or user.username
+            Employee.objects.update_or_create(
+                user=user,
+                defaults={
+                    "name": full_name,
+                    "email": user.email or "",
+                    "phone": user.phone or "",
+                    "designation": designation,
+                    "category": category,
+                    "is_active": True,
+                    "created_by": request.user,
+                },
+            )
+
         return Response(
             {
                 "message": "User approved successfully.",
@@ -86,6 +119,9 @@ class RevokeUserView(APIView):
         user.account_status = User.AccountStatus.REJECTED
         user.is_active = False
         user.save(update_fields=["account_status", "is_active", "updated_at"])
+
+        for token in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=token)
 
         return Response(
             {

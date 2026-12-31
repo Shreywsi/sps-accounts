@@ -30,6 +30,7 @@ class EventViewSet(ActivityLoggingMixin, viewsets.ModelViewSet):
     filterset_fields = ["status", "event_date", "created_by"]
 
     activity_target_model = "Event"
+    notify_admins_link = "/admin/events"
     activity_watched_fields = ("name", "event_date", "description", "status")
     activity_action_map = {
         "create": "CREATE_EVENT",
@@ -59,11 +60,13 @@ class EventViewSet(ActivityLoggingMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         was_draft = serializer.instance.status == Event.Status.DRAFT
         event = serializer.save()
+        submitted_now = was_draft and event.status == Event.Status.SUBMITTED
         self._log(
             "partial_update" if self.request.method == "PATCH" else "update",
             event,
+            notify=not submitted_now,
         )
-        if was_draft and event.status == Event.Status.SUBMITTED:
+        if submitted_now:
             notify_admins(
                 actor=self.request.user,
                 category="GENERAL",

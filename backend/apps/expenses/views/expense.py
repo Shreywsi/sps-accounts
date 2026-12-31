@@ -13,6 +13,7 @@ from apps.expenses.models import Expense
 from apps.expenses.permissions import IsOwnerOrAdmin
 from apps.expenses.serializers import ExpenseSerializer
 from apps.notifications.utils import notify_admins
+from apps.students.permissions import IsAdminOrOperator
 
 
 class ExpenseViewSet(ActivityLoggingMixin, viewsets.ModelViewSet):
@@ -26,6 +27,8 @@ class ExpenseViewSet(ActivityLoggingMixin, viewsets.ModelViewSet):
     filterset_fields = ["category", "payment_method", "created_by", "expense_date"]
 
     activity_target_model = "Expense"
+    notify_admins_category = "EXPENSE"
+    notify_admins_link = "/expenses/reports"
     activity_watched_fields = ("title", "amount", "category_id", "expense_date")
     activity_action_map = {
         "create": "CREATE_EXPENSE",
@@ -39,7 +42,7 @@ class ExpenseViewSet(ActivityLoggingMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         expense = serializer.save()
-        self._log("create", expense)
+        self._log("create", expense, notify=False)
 
         notify_admins(
             actor=self.request.user,
@@ -54,6 +57,7 @@ class ExpenseViewSet(ActivityLoggingMixin, viewsets.ModelViewSet):
 
 
 class ExpenseDashboardAPIView(APIView):
+    permission_classes = [IsAdminOrOperator]
 
     def get(self, request):
 
@@ -82,6 +86,7 @@ class ExpenseDashboardAPIView(APIView):
 
 class ExpenseSummaryAPIView(APIView):
     """Weekly / monthly / annual expense summary for the admin dashboard."""
+    permission_classes = [IsAdminOrOperator]
 
     def get(self, request):
         today = timezone.now().date()

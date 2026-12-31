@@ -54,4 +54,12 @@ urlpatterns = [
         "api/v1/",
         include("apps.activity.urls"),
     ),
+    path(
+        "api/v1/staff/",
+        include("apps.staff.urls"),
+    ),
+    path(
+        "api/v1/books/",
+        include("apps.books.urls"),
+    ),
 ]

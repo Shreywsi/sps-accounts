@@ -6,6 +6,7 @@ import EmptyState from "../../components/common/EmptyState";
 import Loader from "../../components/ui/Loader";
 import Modal from "../../components/ui/Modal";
 import StudentForm from "../../components/students/StudentForm";
+import ClassWiseStudentsView from "../../components/students/ClassWiseStudentsView";
 import { Trash2, Eye, Edit, Search, Filter } from "lucide-react";
 import API from "../../api/axios";
 import toast from "react-hot-toast";
@@ -18,6 +19,7 @@ import { getStudents } from "../../api/students";
 
 export default function OperatorStudents() {
   const navigate = useNavigate();
+  const [viewMode, setViewMode] = useState("CLASS_WISE");
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -185,12 +187,42 @@ export default function OperatorStudents() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Students</h1>
           <p className="text-gray-600 mt-1">
-            Manage and view all student records
+            Class-wise fee tracking, monthly dues, late fees, and student records
           </p>
         </div>
-        <Button onClick={openAddStudent}>+ Add Student</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg bg-gray-100 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("CLASS_WISE")}
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition cursor-pointer ${
+                viewMode === "CLASS_WISE"
+                  ? "bg-white text-blue-600 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Class-wise Fee Tracker
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("LIST")}
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition cursor-pointer ${
+                viewMode === "LIST"
+                  ? "bg-white text-blue-600 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Class &amp; Section List
+            </button>
+          </div>
+          <Button onClick={openAddStudent}>+ Add Student</Button>
+        </div>
       </div>
 
+      {viewMode === "CLASS_WISE" ? (
+        <ClassWiseStudentsView />
+      ) : (
+      <>
       <Card className="mb-6">
         <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
           <div className="flex-1">
@@ -437,6 +469,8 @@ export default function OperatorStudents() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

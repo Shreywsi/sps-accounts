@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Users,
   Wallet,
@@ -8,9 +9,9 @@ import {
 
 import { getDashboardData } from "../../api/fees";
 import StatCard from "../../components/dashboard/StatCard";
-import RecentPayments from "../../components/dashboard/RecentPayments";
 
 export default function OperatorDashboard() {
+  const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -23,24 +24,24 @@ export default function OperatorDashboard() {
 
   const cards = [
     {
-      title: "Total Students",
+      title: t("dashboard.totalStudents"),
       value: loading ? "…" : data?.total_students ?? 0,
       icon: Users,
     },
     {
-      title: "Collected This Month",
+      title: t("dashboard.collectedThisMonth"),
       value: loading
         ? "…"
         : `₹${(data?.month_received ?? 0).toLocaleString()}`,
       icon: Wallet,
     },
     {
-      title: "Students With Dues",
+      title: t("dashboard.studentsWithDues"),
       value: loading ? "…" : data?.pending_students ?? 0,
       icon: AlertTriangle,
     },
     {
-      title: "Late Payments Recorded",
+      title: t("dashboard.latePaymentsRecorded"),
       value: loading ? "…" : data?.late_payments_count ?? 0,
       icon: Clock,
     },
@@ -52,11 +53,11 @@ export default function OperatorDashboard() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">
-          Operator Dashboard
+          {t("dashboard.operatorTitle")}
         </h1>
 
         <p className="text-gray-600 mt-2">
-          Welcome to the Operator Panel. Manage students, payments, and activities.
+          {t("dashboard.operatorSubtitle")}
         </p>
       </div>
 
@@ -92,7 +93,7 @@ export default function OperatorDashboard() {
 
           <div>
             <p className="text-sm text-gray-500">
-              Your Payments Awaiting Approval
+              {t("dashboard.yourPaymentsAwaitingApproval")}
             </p>
 
             <p className="text-2xl font-bold text-gray-900 mt-1">
@@ -101,8 +102,8 @@ export default function OperatorDashboard() {
 
             <p className="text-sm text-gray-500 mt-1">
               {myPendingPayments === 0
-                ? "You have no payments waiting for admin approval."
-                : "These payments were recorded by you and are waiting for admin verification."}
+                ? t("dashboard.noOperatorPaymentsWaiting")
+                : t("dashboard.operatorPaymentsWaiting")}
             </p>
           </div>
         </div>
@@ -110,54 +111,46 @@ export default function OperatorDashboard() {
         {myPendingPayments > 0 && (
           <div className="mt-4 pt-4 border-t border-gray-100">
             <p className="text-sm text-yellow-700">
-              Payments remain pending until an admin approves them.
+              {t("dashboard.paymentsRemainPending")}
             </p>
           </div>
         )}
       </div>
 
-      {/* Quick actions + recent payments */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">
-            Quick Actions
-          </h3>
+      {/* Quick Actions */}
+      <div className="bg-white rounded-xl border p-5">
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">
+          {t("dashboard.quickActions")}
+        </h3>
 
-          <div className="space-y-2">
-            <a
-              href="/operator/students"
-              className="block text-blue-600 hover:text-blue-800"
-            >
-              → View Students
-            </a>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <a
+            href="/operator/students"
+            className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
+          >
+            → {t("dashboard.viewStudents")}
+          </a>
 
-            <a
-              href="/operator/events"
-              className="block text-blue-600 hover:text-blue-800"
-            >
-              → Manage Events
-            </a>
+          <a
+            href="/operator/fee-sheet"
+            className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
+          >
+            → {t("nav.feeSheet")}
+          </a>
 
-            <a
-              href="/operator/ledger"
-              className="block text-blue-600 hover:text-blue-800"
-            >
-              → View Expenses
-            </a>
+          <a
+            href="/operator/events"
+            className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
+          >
+            → {t("dashboard.manageEvents")}
+          </a>
 
-            <a
-              href="/operator/financial-dashboard"
-              className="block text-blue-600 hover:text-blue-800"
-            >
-              → Financial Overview
-            </a>
-          </div>
-        </div>
-
-        <div className="md:col-span-2">
-          <RecentPayments
-            payments={data?.recent_payments || []}
-          />
+          <a
+            href="/operator/ledger"
+            className="px-3.5 py-2.5 rounded-lg border bg-gray-50/70 text-blue-600 hover:bg-blue-50 hover:border-blue-200 font-medium transition"
+          >
+            → {t("dashboard.viewExpenses")}
+          </a>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.transactions.models import (
@@ -18,6 +19,7 @@ class TransactionCategorySerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id",)
 
+    @transaction.atomic
     def create(self, validated_data):
         return TransactionCategory.objects.create(
             created_by=self.context["request"].user,
@@ -31,6 +33,7 @@ class TransactionColumnSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "is_active")
         read_only_fields = ("id",)
 
+    @transaction.atomic
     def create(self, validated_data):
         return TransactionColumn.objects.create(
             created_by=self.context["request"].user,
@@ -47,6 +50,11 @@ class TransactionItemSerializer(serializers.ModelSerializer):
             "amount",
             "remarks",
         )
+
+    def validate_amount(self, value):
+        if value is None or value <= 0:
+            raise serializers.ValidationError("Amount must be greater than zero.")
+        return value
 
 
 class TransactionSerializer(serializers.ModelSerializer):
@@ -94,6 +102,7 @@ class TransactionSerializer(serializers.ModelSerializer):
             "total_amount",
         )
 
+    @transaction.atomic
     def create(self, validated_data):
 
         items = validated_data.pop("items", [])
@@ -120,6 +129,7 @@ class TransactionSerializer(serializers.ModelSerializer):
 
         return transaction
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         """
         Operator edits to a SUBMITTED/REJECTED row (e.g. fixing a

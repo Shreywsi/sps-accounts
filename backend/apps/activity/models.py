@@ -31,6 +31,11 @@ class ActivityLog(models.Model):
         DELETE_TRANSACTION_CATEGORY = "DELETE_TRANSACTION_CATEGORY", "Delete Transaction Category"
         CREATE_TRANSACTION_COLUMN = "CREATE_TRANSACTION_COLUMN", "Create Transaction Column"
         DELETE_TRANSACTION_COLUMN = "DELETE_TRANSACTION_COLUMN", "Delete Transaction Column"
+        CREATE_PAYMENT = "CREATE_PAYMENT", "Create Payment"
+        DELETE_PAYMENT = "DELETE_PAYMENT", "Delete Payment"
+        APPROVE_PAYMENT = "APPROVE_PAYMENT", "Approve Payment"
+        REJECT_PAYMENT = "REJECT_PAYMENT", "Reject Payment"
+        ADJUST_PAYMENT = "ADJUST_PAYMENT", "Adjust Payment"
         OTHER = "OTHER", "Other"
 
     id = models.UUIDField(
@@ -65,7 +70,8 @@ class ActivityLog(models.Model):
         help_text="Model name that was affected (e.g., 'Student', 'Event')",
     )
 
-    target_id = models.UUIDField(
+    target_id = models.CharField(
+        max_length=64,
         null=True,
         blank=True,
         help_text="ID of the affected object",

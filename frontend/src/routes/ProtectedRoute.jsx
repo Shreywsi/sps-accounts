@@ -2,25 +2,29 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProtectedRoute({ children, allowedRole }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
 
-  // Not logged in - only redirect if we're certain
+  // Not logged in
   if (!isAuthenticated && !localStorage.getItem("accessToken")) {
     return <Navigate to="/" replace />;
   }
 
-  // If user is not loaded yet but we have a token, wait for user data
+  // If token exists without user metadata (corrupted/partial storage), clear session and redirect
   if (isAuthenticated && !user) {
-    return <div className="flex items-center justify-center h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-    </div>;
+    logout();
+    return <Navigate to="/" replace />;
   }
 
   // Wrong role (handle both single role and array of roles)
   if (allowedRole && user) {
     const allowedRoles = Array.isArray(allowedRole) ? allowedRole : [allowedRole];
     if (!allowedRoles.includes(user.role)) {
-      console.log('Role check failed:', { userRole: user.role, allowedRoles });
+      if (user.role === "ADMIN") {
+        return <Navigate to="/dashboard" replace />;
+      }
+      if (user.role === "OPERATOR") {
+        return <Navigate to="/operator/dashboard" replace />;
+      }
       return <Navigate to="/" replace />;
     }
   }

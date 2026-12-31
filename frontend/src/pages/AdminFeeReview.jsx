@@ -59,7 +59,7 @@ export default function AdminFeeReview() {
       setRejectingId(null);
       setRejectReason("");
       await load();
-    } catch (err) {
+    } catch {
       setError("Rejection failed.");
     } finally {
       setBusyId(null);

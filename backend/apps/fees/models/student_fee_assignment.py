@@ -64,43 +64,23 @@ class StudentFeeAssignment(models.Model):
         return f"{self.student} - {self.session} ({self.get_boarding_type_display()})"
 
     def calculate_total_one_time(self):
-        """Calculate total one-time fees"""
-        total = 0
-        for head in self.fee_heads:
-            if head.get("frequency") == "one_time" and head.get("is_active", True):
-                total += float(head.get("amount", 0))
-        return total
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+        return FeeCalculationService.get_one_time_fee(self.student, self.session)
 
     def calculate_total_annual(self):
-        """Calculate total annual fees"""
-        total = 0
-        for head in self.fee_heads:
-            if head.get("frequency") == "yearly" and head.get("is_active", True):
-                total += float(head.get("amount", 0))
-        return total
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+        return FeeCalculationService.get_annual_fee(self.student, self.session)
 
     def calculate_monthly_tuition(self):
-        """Calculate monthly tuition fees"""
-        total = 0
-        for head in self.fee_heads:
-            if head.get("frequency") == "monthly" and head.get("is_active", True):
-                total += float(head.get("amount", 0))
-        return total
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+        return FeeCalculationService.get_monthly_tuition(self.student, self.session)
 
     def calculate_uniform_total(self):
-        """Calculate uniform total based on selection"""
-        if not self.uniform_selection:
-            return 0
-        total = 0
-        for item in self.uniform_selection.get("items", []):
-            if item.get("selected", False):
-                total += float(item.get("price", 0))
-        return total
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+        return FeeCalculationService.get_uniform_fee(self.student, self.session)
 
     def calculate_total_package(self):
-        """Calculate total package including one-time, annual, and uniform"""
-        return (
-            self.calculate_total_one_time() +
-            self.calculate_total_annual() +
-            self.calculate_uniform_total()
-        )
+        """Calculate the complete assigned package from the central service."""
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+        breakdown = FeeCalculationService.get_fee_breakdown(self.student, self.session)
+        return breakdown["total_package"]

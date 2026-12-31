@@ -13,3 +13,4 @@ from .uniform_fee_item import UniformFeeItem
 from .class_fee_mapping import ClassFeeMapping
 from .student_fee_assignment import StudentFeeAssignment
 from .fee_settings import FeeSettings
+from .fee_sheet_extras import FeeReceiptAttachment, FeeEditRequest

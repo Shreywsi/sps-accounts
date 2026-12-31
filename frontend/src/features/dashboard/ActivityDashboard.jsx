@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Calendar, Clock, User, Trash2, Plus, Edit, CheckCircle, XCircle } from "lucide-react";
+import { Clock, User, Trash2, Plus, Edit, CheckCircle, XCircle } from "lucide-react";
 import API from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";

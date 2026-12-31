@@ -1,6 +1,7 @@
 import { useState } from "react";
 import AdminSidebar from "../components/layout/AdminSidebar";
 import Navbar from "../components/layout/Navbar";
+import PendingOperatorPopup from "../components/admin/PendingOperatorPopup";
 
 export default function AdminLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -18,7 +19,7 @@ export default function AdminLayout({ children }) {
         />
       )}
 
-      <div className="flex-1 flex flex-col relative z-0">
+      <div className="flex-1 flex flex-col min-w-0 relative z-0">
 
         <Navbar onToggleSidebar={() => setMobileOpen((s) => !s)} />
 
@@ -27,6 +28,8 @@ export default function AdminLayout({ children }) {
         </main>
 
       </div>
+
+      <PendingOperatorPopup />
 
     </div>
   );

@@ -1,9 +1,10 @@
 from decimal import Decimal
+import uuid
 
 from django.db import transaction
 from django.utils import timezone
 
-from apps.fees.models import Payment
+from apps.fees.models import Payment, StudentFee
 
 
 class PaymentService:
@@ -11,20 +12,7 @@ class PaymentService:
     @staticmethod
     def generate_receipt_number():
         today = timezone.now().strftime("%Y%m%d")
-
-        last_payment = (
-            Payment.objects
-            .filter(receipt_number__startswith=f"RCPT-{today}")
-            .order_by("-receipt_number")
-            .first()
-        )
-
-        if not last_payment:
-            sequence = 1
-        else:
-            sequence = int(last_payment.receipt_number.split("-")[-1]) + 1
-
-        return f"RCPT-{today}-{sequence:06d}"
+        return f"RCPT-{today}-{uuid.uuid4().hex[:8].upper()}"
 
     @staticmethod
     @transaction.atomic
@@ -42,7 +30,7 @@ class PaymentService:
         if amount <= 0:
             raise ValueError("Amount must be greater than zero.")
 
-        student_fee.refresh_from_db()
+        student_fee = StudentFee.objects.select_for_update().get(pk=student_fee.pk)
 
         if amount > student_fee.balance:
             raise ValueError("Payment exceeds outstanding balance.")

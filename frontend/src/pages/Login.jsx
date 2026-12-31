@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Languages } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { loginUser } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import "./auth.css";
@@ -33,7 +34,18 @@ function CrestMark({ size = 68 }) {
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
+  const { t, i18n } = useTranslation();
+  const isHindi = i18n.language?.startsWith("hi");
+  const toggleLanguage = () => i18n.changeLanguage(isHindi ? "en" : "hi");
+
+  useEffect(() => {
+    if (isAuthenticated && user?.role === "ADMIN") {
+      navigate("/dashboard", { replace: true });
+    } else if (isAuthenticated && user?.role === "OPERATOR") {
+      navigate("/operator/dashboard", { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const [form, setForm] = useState({
     username: "",
@@ -149,31 +161,41 @@ export default function Login() {
       {/* ---------------- Right: login form ---------------- */}
       <div className="auth-form-panel">
         <div className="auth-card">
+          <div className="flex justify-end mb-2">
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-gray-200 text-xs font-medium text-gray-700 hover:text-blue-600 hover:border-blue-300 transition cursor-pointer"
+            >
+              <Languages size={14} />
+              <span>{isHindi ? t("common.hindi") : t("common.english")}</span>
+            </button>
+          </div>
           <div className="auth-mobile-crest">
             <CrestMark size={52} />
             <div className="auth-crest-name" style={{ color: "#1b2a4a" }}>
-              Shourya Public School
+              {t("auth.schoolName")}
             </div>
           </div>
 
           <div className="auth-card-header">
-            <h1 className="auth-title">Welcome back</h1>
+            <h1 className="auth-title">{t("auth.welcomeBack")}</h1>
             <p className="auth-lede">
-              Sign in with your school-issued username to continue.
+              {t("auth.signInLede")}
             </p>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit}>
             <div className="auth-field">
               <label className="auth-label" htmlFor="username">
-                Username
+                {t("auth.username")}
               </label>
               <input
                 id="username"
                 className="auth-input"
                 type="text"
                 name="username"
-                placeholder="e.g. shourya.admin"
+                placeholder={t("auth.usernamePlaceholder")}
                 value={form.username}
                 onChange={handleChange}
                 autoComplete="username"
@@ -182,7 +204,7 @@ export default function Login() {
 
             <div className="auth-field">
               <label className="auth-label" htmlFor="password">
-                Password
+                {t("auth.password")}
               </label>
               <div className="relative">
                 <input
@@ -190,7 +212,7 @@ export default function Login() {
                   className="auth-input pr-10"
                   type={showPassword ? "text" : "password"}
                   name="password"
-                  placeholder="Enter your password"
+                  placeholder={t("auth.passwordPlaceholder")}
                   value={form.password}
                   onChange={handleChange}
                   autoComplete="current-password"
@@ -209,7 +231,7 @@ export default function Login() {
             {error && <p className="auth-error">{error}</p>}
 
             <button className="auth-submit" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
+              {loading ? t("auth.signingIn") : t("auth.signIn")}
             </button>
           </form>
 
@@ -219,18 +241,18 @@ export default function Login() {
               className="text-sm text-gray-600 hover:text-blue-600 underline"
               onClick={() => navigate("/forgot-password")}
             >
-              Forgot password?
+              {t("auth.forgotPassword")}
             </button>
           </div>
 
           <p className="auth-switch">
-            New operator?{" "}
+            {t("auth.newOperator")}{" "}
             <button
               type="button"
               className="auth-link-btn"
               onClick={() => navigate("/signup")}
             >
-              Create an account
+              {t("auth.signUp")}
             </button>
           </p>
         </div>

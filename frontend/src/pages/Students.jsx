@@ -4,9 +4,11 @@ import { getStudents, setStudentActive } from "../api/students";
 import { Trash2, Eye, Edit, Search, Power, PowerOff } from "lucide-react";
 import API from "../api/axios";
 import toast from "react-hot-toast";
+import ClassWiseStudentsView from "../components/students/ClassWiseStudentsView";
 
 export default function Students() {
   const navigate = useNavigate();
+  const [viewMode, setViewMode] = useState("CLASS_WISE"); // CLASS_WISE | LIST
   const [students, setStudents] = useState([]);
   const [filteredStudents, setFilteredStudents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -110,11 +112,40 @@ export default function Students() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Students</h1>
           <p className="text-gray-600 mt-1">
-            Manage and view all student records
+            Class-wise fee tracking, monthly dues, late fees, and student records
           </p>
+        </div>
+
+        <div className="inline-flex rounded-lg bg-gray-100 p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("CLASS_WISE")}
+            className={`px-3.5 py-1.5 rounded-md text-sm font-medium transition cursor-pointer ${
+              viewMode === "CLASS_WISE"
+                ? "bg-white text-blue-600 shadow-sm"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            Class-wise Fee Tracker
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("LIST")}
+            className={`px-3.5 py-1.5 rounded-md text-sm font-medium transition cursor-pointer ${
+              viewMode === "LIST"
+                ? "bg-white text-blue-600 shadow-sm"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            All Students Table
+          </button>
         </div>
       </div>
 
+      {viewMode === "CLASS_WISE" ? (
+        <ClassWiseStudentsView />
+      ) : (
+      <>
       <div className="bg-white rounded-lg shadow p-6">
         <div className="flex flex-col sm:flex-row gap-4 mb-6">
           <div className="relative flex-1">
@@ -291,6 +322,8 @@ export default function Students() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

@@ -28,6 +28,13 @@ class FeeSettings(models.Model):
         help_text="Late fee charged per day after the due day, e.g. \u20b910 per day late.",
     )
 
+    default_cab_fee = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=1500,
+        help_text="Default fixed cab/transport fee for all students unless overridden, e.g. \u20b91500.",
+    )
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

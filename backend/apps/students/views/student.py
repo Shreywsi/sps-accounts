@@ -2,6 +2,7 @@ import json
 import logging
 
 import cloudinary.uploader
+from django.db.models import ProtectedError
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -14,6 +15,7 @@ from apps.students.models import Student
 from apps.students.permissions import IsAdminRole, IsAdminOrOperator
 from apps.students.serializers import StudentSerializer
 from apps.activity.services import log_activity
+from apps.notifications.utils import notify_admins
 
 
 logger = logging.getLogger(__name__)
@@ -48,6 +50,11 @@ class StudentViewSet(viewsets.ModelViewSet):
     queryset = Student.objects.all()
     serializer_class = StudentSerializer
     permission_classes = [IsAdminOrOperator]
+
+    def get_permissions(self):
+        if self.action == "destroy":
+            return [IsAdminRole()]
+        return super().get_permissions()
 
     filter_backends = [DjangoFilterBackend, SearchFilter]
     filterset_fields = [
@@ -107,6 +114,15 @@ class StudentViewSet(viewsets.ModelViewSet):
             target_description=str(student),
             request=request,
         )
+
+        if request.user.role == "OPERATOR":
+            notify_admins(
+                actor=request.user,
+                category="GENERAL",
+                title="New student added",
+                message=f"{request.user.username} added student {student.first_name} {student.last_name} ({student.admission_no}).",
+                link=f"/students/{student.id}",
+            )
         
         headers = self.get_success_headers(serializer.data)
         return Response(
@@ -151,13 +167,30 @@ class StudentViewSet(viewsets.ModelViewSet):
             request=request,
         )
 
+        if request.user.role == "OPERATOR":
+            notify_admins(
+                actor=request.user,
+                category="GENERAL",
+                title="Student record updated",
+                message=f"{request.user.username} updated student {student.first_name} {student.last_name} ({student.admission_no}).",
+                link=f"/students/{student.id}",
+            )
+
         serializer = self.get_serializer(student)
         return Response(serializer.data)
 
     def destroy(self, request, *args, **kwargs):
         student = self.get_object()
 
-        # Log the deletion activity
+        # Log the deletion activity only after destroy succeeds or handle ProtectedError
+        try:
+            response = super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"error": "Cannot delete student because protected financial records exist."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         log_activity(
             actor=request.user,
             action_type="DELETE_STUDENT",
@@ -180,7 +213,7 @@ class StudentViewSet(viewsets.ModelViewSet):
             except Exception:
                 logger.exception("Failed to delete student photo from Cloudinary")
 
-        return super().destroy(request, *args, **kwargs)
+        return response
 
     @action(detail=False, methods=["get"])
     def unpaid_students(self, request):
@@ -191,16 +224,29 @@ class StudentViewSet(viewsets.ModelViewSet):
                 is_active=True
             ).order_by('admission_no')
 
-            # Filter students who have unpaid fees
+            from datetime import date
+            from apps.fees.models import MonthlyFeeRecord
+            from apps.fees.services.fee_calculation_service import FeeCalculationService
+
+            today = date.today()
+            current_records = {
+                r.student_id: r
+                for r in MonthlyFeeRecord.objects.filter(
+                    student__in=students, year=today.year, month=today.month
+                )
+            }
+
             unpaid_list = []
             for student in students:
                 try:
-                    # Calculate fee balance using the model property
-                    balance = student.fee_balance if hasattr(student, 'fee_balance') else 0
+                    record = current_records.get(student.id)
+                    if record is not None:
+                        balance = max(record.balance, 0)
+                    else:
+                        balance = FeeCalculationService.get_monthly_fee(student)
                     if balance > 0:
                         unpaid_list.append(student)
                 except Exception:
-                    # If fee calculation fails, skip this student
                     continue
 
             serializer = self.get_serializer(unpaid_list, many=True)

@@ -9,6 +9,7 @@ from apps.accounts.serializers.auth import (
     LoginSerializer,
     SignupSerializer,
 )
+from apps.notifications.utils import notify_admins
 
 
 class LoginView(APIView):
@@ -22,6 +23,14 @@ class LoginView(APIView):
 
 
         if user.account_status != "APPROVED":
+            if user.account_status == "PENDING" and user.role == "OPERATOR":
+                notify_admins(
+                    actor=user,
+                    category="GENERAL",
+                    title="Operator trying to log in",
+                    message=f"{user.username} is waiting for approval to log in.",
+                    link="/salary",
+                )
             return Response(
                 {
                     "message": f"Account is {user.account_status.lower()}. Please contact admin."
@@ -61,6 +70,14 @@ class SignupView(APIView):
         serializer.is_valid(raise_exception=True)
 
         user = serializer.save()
+
+        notify_admins(
+            actor=user,
+            category="GENERAL",
+            title="New operator signup",
+            message=f"{user.username} signed up and is waiting for approval.",
+            link="/salary",
+        )
 
         return Response(
             {

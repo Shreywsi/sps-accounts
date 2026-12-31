@@ -11,11 +11,15 @@ class SimplePaymentSerializer(serializers.ModelSerializer):
     received_by_name = serializers.CharField(source="received_by.username", read_only=True, allow_null=True)
     is_late = serializers.SerializerMethodField()
     is_locked = serializers.BooleanField(read_only=True)
-    # late_fee_amount: live calculation at the student's *current* rate -
-    # useful for previewing a payment before it's saved. Once saved, the
-    # permanent charge is in late_fee_days / late_fee_charged below and
-    # won't drift if the student's rate changes later.
+    # For persisted payments, the snapshotted charge is the financial truth.
+    # The live model property remains available to payment-entry previews.
     late_fee_amount = serializers.SerializerMethodField()
+    academic_session = serializers.SerializerMethodField()
+    fee_component = serializers.SerializerMethodField()
+    fee_head_names = serializers.SerializerMethodField()
+    month = serializers.SerializerMethodField()
+    year = serializers.SerializerMethodField()
+    base_amount = serializers.SerializerMethodField()
 
     def get_is_late(self, obj):
         try:
@@ -24,10 +28,57 @@ class SimplePaymentSerializer(serializers.ModelSerializer):
             return False
 
     def get_late_fee_amount(self, obj):
-        try:
-            return obj.late_fee_amount
-        except:
-            return 0
+        return obj.late_fee_charged
+
+    def _breakdown(self, obj):
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+        session = obj.monthly_fee_record and self._session_for_record(obj.monthly_fee_record)
+        return FeeCalculationService.get_fee_breakdown(obj.student, session)
+
+    @staticmethod
+    def _session_for_record(record):
+        from datetime import date
+        from apps.fees.models import FeeSession
+
+        record_date = date(record.year, record.month, 1)
+        return (
+            FeeSession.objects.filter(start_date__lte=record_date, end_date__gte=record_date).first()
+            or FeeSession.objects.filter(is_active=True).first()
+        )
+
+    def get_academic_session(self, obj):
+        if obj.monthly_fee_record_id:
+            session = self._session_for_record(obj.monthly_fee_record)
+            return session.session_label if session else None
+        from apps.fees.models import FeeSession
+        session = FeeSession.objects.filter(is_active=True).first()
+        return session.session_label if session else None
+
+    def get_fee_component(self, obj):
+        if obj.payment_type == "ADDITIONAL" and obj.additional_fee_name:
+            return obj.additional_fee_name
+        return dict(obj.PAYMENT_TYPES).get(obj.payment_type, obj.payment_type)
+
+    def get_fee_head_names(self, obj):
+        breakdown = self._breakdown(obj)
+        if obj.payment_type == "MONTHLY":
+            return [row["name"] for row in breakdown["monthly"]]
+        if obj.payment_type == "ANNUAL":
+            return [row["name"] for row in breakdown["annual"]]
+        if obj.payment_type == "CAB":
+            return ["Transportation"] if breakdown["transport"] else []
+        if obj.payment_type == "ADDITIONAL" and obj.additional_fee_name:
+            return [obj.additional_fee_name]
+        return []
+
+    def get_month(self, obj):
+        return obj.monthly_fee_record.month if obj.monthly_fee_record_id else None
+
+    def get_year(self, obj):
+        return obj.monthly_fee_record.year if obj.monthly_fee_record_id else None
+
+    def get_base_amount(self, obj):
+        return max(Decimal(str(obj.amount)) - Decimal(str(obj.late_fee_charged or 0)), Decimal("0.00"))
 
     class Meta:
         model = SimplePayment
@@ -57,6 +108,12 @@ class SimplePaymentSerializer(serializers.ModelSerializer):
             "late_fee_amount",
             "late_fee_days",
             "late_fee_charged",
+            "academic_session",
+            "fee_component",
+            "fee_head_names",
+            "month",
+            "year",
+            "base_amount",
             "created_at",
             "updated_at",
         ]

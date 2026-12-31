@@ -44,7 +44,7 @@ export default function ForgotPassword() {
     setSuccess(false);
 
     try {
-      const response = await API.post("/auth/forgot-password/", { email });
+      await API.post("/auth/forgot-password/", { email });
       setSuccess(true);
     } catch (err) {
       setError(

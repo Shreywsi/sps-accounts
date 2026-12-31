@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Check, X, RefreshCw } from 'lucide-react';
 import { getTransactions, approveTransaction, rejectTransaction } from '../api/transactions';
 
@@ -18,7 +18,7 @@ export default function AdminApprovals() {
       setPending(res.results || res);
       const historyRes = await getTransactions();
       setHistory(historyRes.results || historyRes);
-    } catch (err) {
+    } catch {
       alert('Error loading pending approvals.');
     } finally {
       setLoading(false);
@@ -30,7 +30,7 @@ export default function AdminApprovals() {
       await approveTransaction(id);
       setPending(pending.filter((t) => t.id !== id));
       fetchPending();
-    } catch (err) {
+    } catch {
       alert('Failed to approve transaction.');
     }
   };
@@ -42,7 +42,7 @@ export default function AdminApprovals() {
       await rejectTransaction(id, reason);
       setPending(pending.filter((t) => t.id !== id));
       fetchPending();
-    } catch (err) {
+    } catch {
       alert('Failed to reject transaction.');
     }
   };

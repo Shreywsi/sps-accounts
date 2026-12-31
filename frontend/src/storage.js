@@ -17,13 +17,15 @@ export async function loadAllLedgers() {
     try {
       const r = await window.storage.get(txKey(ledger), true);
       if (r?.value) transactions = JSON.parse(r.value);
-    } catch (_) {
+    } catch {
       // key doesn't exist yet — that's fine, keep the default
     }
     try {
       const r = await window.storage.get(catKey(ledger), true);
       if (r?.value) categories = JSON.parse(r.value);
-    } catch (_) {}
+    } catch {
+      // key doesn't exist yet — that's fine, keep the default
+    }
     out[ledger] = { transactions, categories };
   }
   return out;

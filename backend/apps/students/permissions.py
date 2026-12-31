@@ -46,7 +46,11 @@ class IsAdminOrCreateOnly(BasePermission):
     """
 
     def has_permission(self, request, view):
-        if not (request.user and request.user.is_authenticated):
+        if not (
+            request.user
+            and request.user.is_authenticated
+            and request.user.role in ("ADMIN", "OPERATOR")
+        ):
             return False
 
         if request.method in ("GET", "HEAD", "OPTIONS", "POST"):

@@ -54,21 +54,77 @@ class StudentSerializer(serializers.ModelSerializer):
             # than edited per student - see apps.fees.models.FeeSettings.
             "fee_due_day",
             "late_fee_per_day",
+            "total_fee_paid",
+            "annual_fee_paid",
+            "last_payment_date",
+            "verification_status",
+            "rejection_reason",
+            "verified_by",
+            "verified_at",
+            "total_fee_due",
+            "fee_status",
         ]
 
     def get_full_name(self, obj):
         return f"{obj.first_name} {obj.last_name}".strip()
 
     def to_representation(self, instance):
-        # CloudinaryField doesn't serialize to a usable URL by default under
-        # fields = "__all__" — force it to output the real, absolute image URL.
+        # Financial totals are derived from the approved SimplePayment ledger
+        # for every API response. The Student columns remain as compatibility
+        # caches for older code, but a stale cache can never leak to the UI.
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
         data = super().to_representation(instance)
+        approved_total = FeeCalculationService.calculate_student_approved_paid(instance)
+        annual_paid = FeeCalculationService.calculate_student_approved_annual_paid(instance)
+        annual_expected = FeeCalculationService.get_annual_fee(instance)
+        data["total_fee_paid"] = approved_total
+        data["approved_total_paid"] = approved_total
+        data["pending_total"] = FeeCalculationService.calculate_student_pending(instance)
+        data["approved_annual_paid"] = annual_paid
+        data["annual_outstanding"] = max(annual_expected - annual_paid, 0)
+        data["annual_fee_paid"] = bool(annual_paid > 0 and (annual_expected == 0 or annual_paid >= annual_expected))
+
+        # For the student-facing balance/status, prefer the current monthly
+        # ledger snapshot. This avoids comparing an all-types payment total
+        # (which now includes annual/cab/additional payments) with a monthly
+        # due amount. If no current ledger row exists, expose the authoritative
+        # assigned monthly amount as the due value without inventing payment
+        # history.
+        from datetime import date
+        from apps.fees.models import MonthlyFeeRecord
+        current_record = MonthlyFeeRecord.objects.filter(
+            student=instance, year=date.today().year, month=date.today().month
+        ).first()
+        if current_record:
+            data["total_fee_due"] = current_record.expected_amount
+            data["fee_balance"] = max(current_record.balance, 0)
+            data["fee_status"] = current_record.status if current_record.status != "OVERDUE" else "UNPAID"
+            if current_record.expected_amount > 0:
+                data["payment_progress"] = min(
+                    (current_record.amount_paid / current_record.expected_amount) * 100, 100
+                )
+            else:
+                data["payment_progress"] = 0
+        else:
+            from apps.fees.services.fee_calculation_service import FeeCalculationService
+            monthly_due = FeeCalculationService.get_monthly_fee(instance)
+            data["total_fee_due"] = monthly_due
+            data["fee_balance"] = monthly_due
+            data["fee_status"] = "UNPAID" if monthly_due > 0 else "UNPAID"
+            data["payment_progress"] = 0
+
         data["photo"] = instance.photo.url if instance.photo else None
         return data
 
     def validate(self, data):
-        school_class = data.get("school_class")
-        academic_section = data.get("academic_section")
+        school_class = data.get(
+            "school_class",
+            self.instance.school_class if self.instance else None,
+        )
+        academic_section = data.get(
+            "academic_section",
+            self.instance.academic_section if self.instance else None,
+        )
 
         if school_class and academic_section:
             if academic_section.school_class != school_class:

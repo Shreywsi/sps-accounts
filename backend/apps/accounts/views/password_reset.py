@@ -1,8 +1,11 @@
 from rest_framework import status
+from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.utils.http import urlsafe_base64_encode
@@ -16,8 +19,10 @@ logger = logging.getLogger(__name__)
 
 
 class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+
     def post(self, request):
-        email = request.data.get('email')
+        email = (request.data.get('email') or '').strip()
         
         if not email:
             return Response(
@@ -25,9 +30,8 @@ class ForgotPasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
+        user = User.objects.filter(email__iexact=email).order_by('id').first()
+        if not user:
             # Don't reveal if email exists or not for security
             return Response({
                 'message': 'If an account with this email exists, a password reset link has been sent.'
@@ -82,6 +86,8 @@ Shourya Public School Team
 
 
 class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+
     def post(self, request):
         uid = request.data.get('uid')
         token = request.data.get('token')
@@ -109,6 +115,15 @@ class ResetPasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        # Validate password against AUTH_PASSWORD_VALIDATORS
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            return Response(
+                {'error': exc.messages[0] if exc.messages else 'Invalid password', 'errors': exc.messages},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         # Set new password
         user.set_password(new_password)
         user.save()

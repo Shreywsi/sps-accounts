@@ -71,7 +71,7 @@ export default function OperatorLedgerSheet() {
         setColumns(columnResponse.results || columnResponse);
         const transactionResponse = await getTransactions();
         setHistory(transactionResponse.results || transactionResponse);
-      } catch (error) {
+      } catch {
         setMessage({ type: "error", text: "Failed to load categories or columns." });
       } finally {
         setLoading(false);
@@ -86,7 +86,7 @@ export default function OperatorLedgerSheet() {
         const res = await getEvents();
         const list = res.data.results || res.data;
         setEvents(list.slice(0, 4));
-      } catch (error) {
+      } catch {
         // Non-critical widget — fail quietly, the full Events page still works.
       } finally {
         setEventsLoading(false);
@@ -227,7 +227,7 @@ export default function OperatorLedgerSheet() {
       const created = await createTransactionCategory({ name: newCatName.trim() });
       setCategories((current) => [...current, created]);
       setNewCatName("");
-    } catch (error) {
+    } catch {
       setMessage({ type: "error", text: "Category could not be created." });
     }
   };
@@ -238,7 +238,7 @@ export default function OperatorLedgerSheet() {
       const created = await createTransactionColumn({ name: newColumnName.trim() });
       setColumns((current) => [...current, created]);
       setNewColumnName("");
-    } catch (error) {
+    } catch {
       setMessage({ type: "error", text: "Column could not be created or already exists." });
     }
   };
@@ -247,7 +247,7 @@ export default function OperatorLedgerSheet() {
     try {
       await deleteTransactionColumn(id);
       setColumns((current) => current.filter((column) => column.id !== id));
-    } catch (error) {
+    } catch {
       setMessage({ type: "error", text: "Only an admin can remove columns." });
     }
   };
@@ -256,7 +256,7 @@ export default function OperatorLedgerSheet() {
     try {
       await deactivateTransactionCategory(id);
       setCategories((current) => current.filter((category) => category.id !== id));
-    } catch (error) {
+    } catch {
       setMessage({ type: "error", text: "Category could not be removed." });
     }
   };

@@ -1,9 +1,23 @@
 import { Languages, Menu, CircleUserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import NotificationBell from "../notifications/NotificationBell";
 
 export default function Navbar({ onToggleSidebar = () => {} }) {
   const { user } = useAuth();
+  const { t, i18n } = useTranslation();
+
+  const isHindi = i18n.language?.startsWith("hi");
+  const toggleLanguage = () => {
+    i18n.changeLanguage(isHindi ? "en" : "hi");
+  };
+
+  const roleLabel =
+    user?.role === "ADMIN"
+      ? t("common.admin")
+      : user?.role === "OPERATOR"
+        ? t("common.operator")
+        : t("common.user");
 
   return (
     <header
@@ -24,21 +38,26 @@ export default function Navbar({ onToggleSidebar = () => {} }) {
         <button
           className="md:hidden p-2 rounded-md text-gray-700"
           onClick={onToggleSidebar}
-          aria-label="Open menu"
+          aria-label={t("common.openMenu")}
         >
           <Menu size={20} />
         </button>
 
         <div>
-          <h1 className="text-xl font-semibold text-gray-800">Dashboard</h1>
-          <p className="text-sm text-gray-500">School Financial Overview</p>
+          <h1 className="text-xl font-semibold text-gray-800">{t("navbar.title")}</h1>
+          <p className="text-sm text-gray-500">{t("navbar.subtitle")}</p>
         </div>
       </div>
 
       <div className="flex items-center gap-4 md:gap-6">
-        <button className="flex items-center gap-2 text-sm text-gray-600 hover:text-blue-600">
+        <button
+          type="button"
+          onClick={toggleLanguage}
+          title={t("common.switchLanguage")}
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-gray-200 text-sm text-gray-700 hover:text-blue-600 hover:border-blue-300 transition cursor-pointer"
+        >
           <Languages size={18} />
-          English
+          <span>{isHindi ? t("common.hindi") : t("common.english")}</span>
         </button>
 
         <NotificationBell />
@@ -48,10 +67,10 @@ export default function Navbar({ onToggleSidebar = () => {} }) {
 
           <div>
             <p className="text-sm font-medium">
-              {user?.username || (user?.role === "OPERATOR" ? "Operator" : "Admin")}
+              {user?.username || (user?.role === "OPERATOR" ? t("common.operator") : t("common.admin"))}
             </p>
             <p className="text-xs text-gray-500 capitalize">
-              {user?.role?.toLowerCase() || "user"}
+              {roleLabel}
             </p>
           </div>
         </div>

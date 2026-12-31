@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from apps.events.models import EventCategory
 from apps.events.permissions import can_edit_event
 from apps.events.serializers import EventCategorySerializer
+from apps.notifications.utils import notify_admins
 
 
 class EventCategoryViewSet(viewsets.ModelViewSet):
@@ -31,13 +32,32 @@ class EventCategoryViewSet(viewsets.ModelViewSet):
         event = serializer.validated_data["event"]
         if not can_edit_event(self.request.user, event):
             raise PermissionDenied("This event is locked, or isn't yours to edit.")
-        serializer.save(created_by=self.request.user)
+        category = serializer.save(created_by=self.request.user)
+        if self.request.user.role == "OPERATOR":
+            notify_admins(
+                actor=self.request.user,
+                category="GENERAL",
+                title="Event category added",
+                message=f"{self.request.user.username} added category '{category.name}' to event '{event.name}'.",
+                link=f"/admin/events/{event.id}",
+            )
 
     def perform_update(self, serializer):
         category = self.get_object()
         if not can_edit_event(self.request.user, category.event):
             raise PermissionDenied("This event is locked, or isn't yours to edit.")
-        serializer.save()
+        new_event = serializer.validated_data.get("event")
+        if new_event is not None and not can_edit_event(self.request.user, new_event):
+            raise PermissionDenied("Target event is locked, or isn't yours to edit.")
+        updated = serializer.save()
+        if self.request.user.role == "OPERATOR":
+            notify_admins(
+                actor=self.request.user,
+                category="GENERAL",
+                title="Event category updated",
+                message=f"{self.request.user.username} updated category '{updated.name}' in event '{updated.event.name}'.",
+                link=f"/admin/events/{updated.event_id}",
+            )
 
     def perform_destroy(self, instance):
         # Deleting a category cascades to its sub-categories and their
@@ -45,4 +65,12 @@ class EventCategoryViewSet(viewsets.ModelViewSet):
         # the operator before calling this on a non-empty category.
         if not can_edit_event(self.request.user, instance.event):
             raise PermissionDenied("This event is locked, or isn't yours to edit.")
+        if self.request.user.role == "OPERATOR":
+            notify_admins(
+                actor=self.request.user,
+                category="GENERAL",
+                title="Event category deleted",
+                message=f"{self.request.user.username} deleted category '{instance.name}' from event '{instance.event.name}'.",
+                link=f"/admin/events/{instance.event_id}",
+            )
         instance.delete()

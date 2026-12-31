@@ -76,16 +76,16 @@ class MonthlyFeeRecord(models.Model):
         return f"{self.student.admission_no} - {self.year}-{self.month:02d}"
 
     def recalculate(self, save=True):
-        """Recompute balance/status from amount_paid. Call after any change
-        to amount_paid (payment approval, adjustment, refund).
+        """Rebuild the ledger paid amount from approved payment history.
 
-        Callers (SimplePaymentViewSet.approve, PaymentAdjustmentViewSet)
-        mutate self.amount_paid in memory *before* calling this, so
-        amount_paid has to be in update_fields below alongside
-        balance/status - otherwise the balance/status written to the DB
-        would reflect a new amount_paid that itself was never saved,
-        leaving the row permanently out of sync with its own balance.
+        Pending/rejected payments never affect amount_paid. PaymentAdjustment
+        is included as a correction to the approved payment history. This
+        makes the stored ledger value a cache of the financial source of truth
+        rather than a manually maintained counter.
         """
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+
+        self.amount_paid = FeeCalculationService.calculate_monthly_paid(self)
         self.balance = self.expected_amount - self.amount_paid
 
         if self.balance <= 0:
@@ -98,25 +98,76 @@ class MonthlyFeeRecord(models.Model):
             self.status = "PENDING"
 
         if save:
-            self.save(update_fields=["amount_paid", "balance", "status", "updated_at"])
-
+            self.save(
+    update_fields=[
+        "expected_amount",
+        "amount_paid",
+        "balance",
+        "status",
+        "updated_at",
+    ]
+)
     @classmethod
-    def generate_for_student(cls, student, year, month):
-        """Idempotent: returns the existing record if one already exists
-        for this student/year/month, otherwise creates it from the
-        student's current fee configuration."""
+    def generate_for_student(cls, student, year, month, session=None):
+        """Idempotently create one monthly snapshot from StudentFeeAssignment."""
+        from apps.fees.services.fee_calculation_service import FeeCalculationService
+
+        resolved_session = session or FeeCalculationService.get_session_for_month(year, month)
+        assignment = FeeCalculationService.get_student_fee_assignment(student, resolved_session)
+        if assignment is None:
+            raise ValueError(
+                "No fee assignment exists for this student and fee session. "
+                "Create the StudentFeeAssignment before generating the monthly ledger."
+            )
+
         record, created = cls.objects.get_or_create(
             student=student,
             year=year,
             month=month,
             defaults={
-                "expected_amount": student.total_monthly_fee,
+                "expected_amount": FeeCalculationService.get_monthly_fee(student, assignment.session),
                 "due_date": cls._due_date_for(student, year, month),
             },
         )
         if created:
             record.recalculate()
+        elif (
+            record.expected_amount == Decimal("0.00")
+            and record.amount_paid == Decimal("0.00")
+            and not record.payments.exists()
+            and assignment.created_at <= record.created_at
+            and assignment.last_modified_at <= record.created_at
+        ):
+            # Repair rows produced by the old Student.total_monthly_fee path.
+            # This is deliberately narrow: only an untouched zero snapshot
+            # with no payment history is eligible, so a genuine historical
+            # snapshot or a row whose assignment changed later is preserved.
+            record.expected_amount = FeeCalculationService.get_monthly_fee(
+                student, assignment.session
+            )
+            if record.expected_amount > Decimal("0.00"):
+                record.recalculate()
         return record, created
+
+    @classmethod
+    def generate_for_student_session(cls, student, session):
+        """Generate the complete 12-month ledger for a fee session."""
+        if not session.start_date or not session.end_date:
+            raise ValueError("Fee session must have start_date and end_date to generate a ledger.")
+
+        current = session.start_date.replace(day=1)
+        end = session.end_date.replace(day=1)
+        results = []
+        while current <= end:
+            results.append(cls.generate_for_student(student, current.year, current.month, session=session))
+            if current.month == 12:
+                current = current.replace(year=current.year + 1, month=1)
+            else:
+                current = current.replace(month=current.month + 1)
+
+        if len(results) != 12:
+            raise ValueError("A fee session ledger must cover exactly 12 months.")
+        return results
 
     @staticmethod
     def _due_date_for(student, year, month):

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Eye, EyeOff, Lock, CheckCircle, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Lock, CheckCircle } from "lucide-react";
 import API from "../api/axios";
 import "./auth.css";
 
@@ -96,7 +96,7 @@ export default function ResetPassword() {
     setLoading(true);
 
     try {
-      const response = await API.post("/auth/reset-password/", {
+      await API.post("/auth/reset-password/", {
         uid,
         token,
         new_password: form.new_password,

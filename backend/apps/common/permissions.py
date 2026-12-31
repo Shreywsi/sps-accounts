@@ -24,6 +24,16 @@ class RolePermission(BasePermission):
         if not (request.user and request.user.is_authenticated):
             return False
 
+        action_name = getattr(view, "action", None)
+        if action_name:
+            action_fn = getattr(view, action_name, None)
+            action_roles = getattr(action_fn, "roles_required", None)
+            if action_roles is not None:
+                if isinstance(action_roles, dict):
+                    allowed = action_roles.get(request.method)
+                    return True if allowed is None else request.user.role in allowed
+                return request.user.role in action_roles
+
         roles_required = getattr(view, "roles_required", {})
         allowed = roles_required.get(request.method)
 

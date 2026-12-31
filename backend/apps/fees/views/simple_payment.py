@@ -16,6 +16,8 @@ from apps.fees.models.monthly_fee_record import MonthlyFeeRecord
 from apps.fees.serializers.simple_payment_serializer import SimplePaymentSerializer
 from apps.students.permissions import IsAdminOrOperator, IsAdminRole
 from apps.activity.services import log_activity
+from apps.fees.services.fee_calculation_service import FeeCalculationService
+from apps.notifications.utils import notify_admins
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +37,7 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
             return SimplePayment.objects.all()
 
     def get_permissions(self):
-        if self.action in ["approve", "reject"]:
+        if self.action in ["approve", "reject", "undo_approve"]:
             return [IsAdminRole()]
         return [IsAdminOrOperator()]
 
@@ -82,23 +84,12 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
                 Decimal("0.00"),
             )
 
-            if pending_total >= outstanding:
+            if pending_total + amount > outstanding:
                 raise ValidationError(
                     {
                         "amount": (
-                            f"A pending payment of ₹{pending_total} already covers "
-                            f"this month's outstanding balance of ₹{outstanding}. "
-                            "Wait for admin approval before submitting another payment."
-                        )
-                    }
-                )
-
-            if amount > outstanding:
-                raise ValidationError(
-                    {
-                        "amount": (
-                            f"Amount (₹{amount}) exceeds the outstanding balance "
-                            f"(₹{outstanding}) for {record.month}/{record.year}."
+                            f"Amount (₹{amount}) plus pending payments (₹{pending_total}) "
+                            f"exceeds the outstanding balance (₹{outstanding}) for {record.month}/{record.year}."
                         )
                     }
                 )
@@ -130,6 +121,18 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
             request=self.request,
         )
 
+        if self.request.user.role == "OPERATOR":
+            notify_admins(
+                actor=self.request.user,
+                category="PAYMENT",
+                title="New fee payment recorded",
+                message=(
+                    f"{self.request.user.username} recorded ₹{payment.amount} "
+                    f"({payment.payment_type}) for {payment.student.first_name} {payment.student.last_name}."
+                ),
+                link="/admin/fee-review",
+            )
+
     def perform_update(self, serializer):
         payment = self.get_object()
         # Approved payments are the permanent financial record. If it was
@@ -139,7 +142,15 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(
                 "Approved payments can't be edited. Create a payment adjustment instead."
             )
-        serializer.save()
+        updated = serializer.save()
+        if self.request.user.role == "OPERATOR":
+            notify_admins(
+                actor=self.request.user,
+                category="PAYMENT",
+                title="Pending fee payment updated",
+                message=f"{self.request.user.username} updated payment {updated.receipt_number} (₹{updated.amount}).",
+                link="/admin/fee-review",
+            )
 
     def perform_destroy(self, instance):
         if instance.is_locked:
@@ -166,6 +177,15 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
             request=self.request,
         )
 
+        if self.request.user.role == "OPERATOR":
+            notify_admins(
+                actor=self.request.user,
+                category="PAYMENT",
+                title="Pending fee payment deleted",
+                message=f"{self.request.user.username} deleted payment {instance.receipt_number} (₹{instance.amount}).",
+                link="/admin/fee-review",
+            )
+
         instance.delete()
 
     @action(detail=True, methods=["post"])
@@ -179,6 +199,9 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
 
         if payment.status == "APPROVED":
             return Response({"message": "Payment already approved"})
+
+        if payment.status == "REJECTED":
+            raise ValidationError("Can't approve a payment that has already been rejected.")
 
         # Separation of duties:
         # The person who recorded a payment cannot approve it.
@@ -253,12 +276,11 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
 
         student = payment.student
 
-        if payment.payment_type == "ANNUAL":
-            student.annual_fee_paid = True
-        else:
-            student.total_fee_paid += Decimal(str(payment.amount))
-            student.last_payment_date = payment.payment_date
-
+        # Keep the legacy Student cache synchronized, but never use it as
+        # the source of truth. The authoritative total is the aggregate of
+        # APPROVED SimplePayment rows, including annual/cab/additional/other
+        # payments. Pending and rejected payments are excluded.
+        FeeCalculationService.sync_student_payment_cache(student)
         student.update_fee_status()
 
         student.save(
@@ -298,7 +320,7 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     @transaction.atomic
     def reject(self, request, pk=None):
-        payment = self.get_object()
+        payment = SimplePayment.objects.select_for_update().get(pk=self.get_object().pk)
 
         if payment.is_locked:
             raise ValidationError("Can't reject a payment that's already been approved.")
@@ -316,6 +338,21 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
         # Rejected payments never touched amount_paid in the first place
         # (that only happens on approve), so there's nothing to undo on
         # the MonthlyFeeRecord here - it simply never counted.
+        from apps.notifications.utils import notify_operators
+
+        if payment.received_by_id:
+            notify_operators(
+                actor=request.user,
+                recipient=payment.received_by,
+                category="PAYMENT",
+                title="Payment questioned / rejected",
+                message=(
+                    f"{request.user.username} flagged {payment.receipt_number} "
+                    f"(₹{payment.amount}): {reason}"
+                ),
+                link="/operator/fee-sheet",
+            )
+
         log_activity(
             actor=request.user,
             action_type="REJECT_PAYMENT",
@@ -328,3 +365,39 @@ class SimplePaymentViewSet(viewsets.ModelViewSet):
         )
 
         return Response({"message": "Payment rejected successfully"})
+
+    @action(detail=True, methods=["post"], url_path="undo-approve")
+    @transaction.atomic
+    def undo_approve(self, request, pk=None):
+        payment = SimplePayment.objects.select_for_update().get(pk=self.get_object().pk)
+
+        if payment.status != "APPROVED":
+            raise ValidationError("Only approved payments can be undone.")
+
+        payment.status = "PENDING"
+        payment.reviewed_by = None
+        payment.reviewed_at = None
+        payment.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+
+        if payment.monthly_fee_record_id:
+            record = MonthlyFeeRecord.objects.select_for_update().get(
+                pk=payment.monthly_fee_record_id
+            )
+            record.recalculate()
+
+        FeeCalculationService.sync_student_payment_cache(payment.student)
+        payment.student.save(
+            update_fields=["total_fee_paid", "annual_fee_paid", "last_payment_date"]
+        )
+
+        log_activity(
+            actor=request.user,
+            action_type="OTHER",
+            description=f"Undid approval for payment: {payment.receipt_number} - {payment.amount}",
+            target_model="SimplePayment",
+            target_id=payment.id,
+            target_description=str(payment),
+            request=request,
+        )
+
+        return Response({"message": "Payment approval undone. Entry is now pending."})

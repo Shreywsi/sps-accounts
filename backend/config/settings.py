@@ -62,6 +62,8 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.events",
     "apps.activity",
+    "apps.staff",
+    "apps.books",
     
 ]
 

@@ -1,3 +1,4 @@
+import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AdminLayout from "./AdminLayout";
 import OperatorLayout from "./OperatorLayout";
@@ -18,5 +19,9 @@ export default function RoleLayout({ children }) {
     return <OperatorLayout>{children}</OperatorLayout>;
   }
 
-  return <AdminLayout>{children}</AdminLayout>;
+  if (user?.role === "ADMIN") {
+    return <AdminLayout>{children}</AdminLayout>;
+  }
+
+  return <Navigate to="/" replace />;
 }

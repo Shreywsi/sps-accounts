@@ -17,6 +17,7 @@ class SimplePayment(models.Model):
         ("card", "Card"),
         ("bank", "Bank Transfer"),
         ("cheque", "Cheque"),
+        ("mix", "Mix (Cash + Digital)"),
     ]
 
     PAYMENT_TYPES = [

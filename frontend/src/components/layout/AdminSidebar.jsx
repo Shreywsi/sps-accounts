@@ -1,29 +1,28 @@
 import { NavLink, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import {
   LayoutDashboard,
   Users,
-  UserCheck,
   LogOut,
   X,
-  Receipt,
-  MessageSquare,
-  ClipboardCheck,
   ClipboardList,
   FolderKanban,
   Wallet,
+  Banknote,
+  BookOpen,
+  Table2,
 } from "lucide-react";
 
 const menu = [
-  { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { name: "Students", path: "/students", icon: Users },
-  { name: "Fee Structure", path: "/fee-structure", icon: Wallet },
-  { name: "Fee Collection", path: "/fee-collection", icon: Receipt },
-  { name: "Expense Reports", path: "/expenses/reports", icon: Receipt },
-  { name: "Events", path: "/admin/events", icon: FolderKanban },
-  { name: "Messages", path: "/messages", icon: MessageSquare },
-  { name: "Pending Operators", path: "/pending-users", icon: UserCheck },
-  { name: "Fee Payment Reviews", path: "/admin/fee-review", icon: ClipboardList },
+  { key: "nav.dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { key: "nav.students", path: "/students", icon: Users },
+  { key: "nav.feeStructure", path: "/fee-structure", icon: Wallet },
+  { key: "nav.feeSheet", path: "/fee-sheet", icon: Table2 },
+  { key: "nav.salary", path: "/salary", icon: Banknote },
+  { key: "nav.books", path: "/books", icon: BookOpen },
+  { key: "nav.events", path: "/admin/events", icon: FolderKanban },
+  { key: "nav.feePaymentReviews", path: "/admin/fee-review", icon: ClipboardList },
 
 ];
 
@@ -32,6 +31,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
 
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const handleLogout = () => {
     logout();
@@ -45,6 +45,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
         top-0 left-0
         z-40
         w-64
+        shrink-0
         h-screen
         bg-white
         px-4 md:px-5
@@ -60,10 +61,10 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
       <div className="mb-4 md:mb-10 flex items-center justify-between w-full">
         <div>
           <h1 className="text-lg md:text-xl font-semibold text-gray-900">
-            SPS
+            {t("common.appName")}
           </h1>
           <p className="text-xs md:text-sm text-gray-500 hidden md:block">
-            Management System
+            {t("common.managementSystem")}
           </p>
         </div>
 
@@ -71,7 +72,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
         <button
           className="md:hidden p-2 rounded-md text-gray-600"
           onClick={onClose}
-          aria-label="Close menu"
+          aria-label={t("common.closeMenu")}
         >
           <X size={18} />
         </button>
@@ -104,7 +105,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
               <Icon size={18}/>
 
               <span className="hidden md:inline">
-                {item.name}
+                {t(item.key)}
               </span>
 
             </NavLink>
@@ -123,7 +124,7 @@ export default function AdminSidebar({ isOpen = false, onClose = () => {} }) {
 
           <LogOut size={18}/>
 
-          <span className="hidden md:inline">Logout</span>
+          <span className="hidden md:inline">{t("common.logout")}</span>
 
         </button>
 

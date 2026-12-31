@@ -3,16 +3,15 @@ from rest_framework.permissions import BasePermission
 
 class IsAdminOrReadOnly(BasePermission):
     """
-    Allow read access to everyone authenticated.
-    Allow write access to ADMIN and OPERATOR users.
+    Allow read access to authenticated users.
+    Allow write access only to ADMIN users.
     """
 
     def has_permission(self, request, view):
-        if request.method in ["GET", "HEAD", "OPTIONS"]:
-            return request.user and request.user.is_authenticated
+        if not (request.user and request.user.is_authenticated):
+            return False
 
-        return (
-            request.user
-            and request.user.is_authenticated
-            and request.user.role in ["ADMIN", "OPERATOR"]
-        )
+        if request.method in ["GET", "HEAD", "OPTIONS"]:
+            return True
+
+        return request.user.role == "ADMIN"

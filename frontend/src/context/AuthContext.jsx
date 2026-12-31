@@ -2,11 +2,19 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 const AuthContext = createContext();
 
+function readStoredUser() {
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    localStorage.removeItem("user");
+    return null;
+  }
+}
+
 export function AuthProvider({ children }) {
 
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("user")) || null
-  );
+  const [user, setUser] = useState(readStoredUser);
 
   const [accessToken, setAccessToken] = useState(
     localStorage.getItem("accessToken")
@@ -20,6 +28,24 @@ export function AuthProvider({ children }) {
       localStorage.removeItem("accessToken");
     }
   }, [accessToken]);
+
+  useEffect(() => {
+    const onRefreshed = (e) => {
+      if (e.detail) {
+        setAccessToken(e.detail);
+      }
+    };
+    const onLogout = () => {
+      setUser(null);
+      setAccessToken(null);
+    };
+    window.addEventListener("auth:token-refreshed", onRefreshed);
+    window.addEventListener("auth:logout", onLogout);
+    return () => {
+      window.removeEventListener("auth:token-refreshed", onRefreshed);
+      window.removeEventListener("auth:logout", onLogout);
+    };
+  }, []);
 
 
   const login = (userData, token) => {
@@ -65,6 +91,7 @@ export function AuthProvider({ children }) {
 }
 
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   return useContext(AuthContext);
 }

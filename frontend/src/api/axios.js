@@ -32,7 +32,21 @@ API.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
-// Automatically refresh expired access tokens
+// Automatically refresh expired access tokens (with queue to avoid concurrent refresh races)
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
 API.interceptors.response.use(
   (response) => response,
 
@@ -47,7 +61,20 @@ API.interceptors.response.use(
       !isAuthRequest &&
       !originalRequest?._retry
     ) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then((token) => {
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${token}`;
+            return API(originalRequest);
+          })
+          .catch((err) => Promise.reject(err));
+      }
+
       originalRequest._retry = true;
+      isRefreshing = true;
 
       try {
         const refreshToken = localStorage.getItem("refreshToken");
@@ -63,27 +90,29 @@ API.interceptors.response.use(
           }
         );
 
-        localStorage.setItem(
-          "accessToken",
-          res.data.access
-        );
+        const newAccess = res.data.access;
+        localStorage.setItem("accessToken", newAccess);
 
         if (res.data.refresh) {
-          localStorage.setItem(
-            "refreshToken",
-            res.data.refresh
-          );
+          localStorage.setItem("refreshToken", res.data.refresh);
         }
 
+        window.dispatchEvent(
+          new CustomEvent("auth:token-refreshed", { detail: newAccess })
+        );
+
+        processQueue(null, newAccess);
+
         originalRequest.headers = originalRequest.headers || {};
-        originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
 
         return API(originalRequest);
       } catch (refreshError) {
-        console.log("Token refresh failed, logging out...");
+        processQueue(refreshError, null);
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
         localStorage.removeItem("user");
+        window.dispatchEvent(new Event("auth:logout"));
 
         // Only redirect if not already on login page
         if (window.location.pathname !== "/") {
@@ -91,6 +120,8 @@ API.interceptors.response.use(
         }
 
         return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
       }
     }
 

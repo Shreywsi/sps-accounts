@@ -70,9 +70,10 @@ class SignupSerializer(serializers.ModelSerializer):
         return value
 
     def validate_email(self, value):
-        if User.objects.filter(email=value).exists():
+        normalized = (value or "").strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError("Email already exists")
-        return value
+        return normalized
 
     def validate(self, attrs):
         if not attrs.get('email'):

@@ -77,6 +77,9 @@ export const approvePayment = (id) =>
 export const rejectPayment = (id, reason) =>
   API.post(`/fees/simple-payments/${id}/reject/`, { reason });
 
+export const undoApprovePayment = (id) =>
+  API.post(`/fees/simple-payments/${id}/undo-approve/`);
+
 // Corrections to an already-approved payment - never edit the payment
 // itself, always create an adjustment.
 export const createPaymentAdjustment = (data) =>
@@ -92,3 +95,30 @@ export const getDashboardData = () =>
 
 export const getDueFeesReport = () =>
   API.get("/fees/reports/due-fees/");
+
+export const getClassFeeOverview = (params = {}) =>
+  API.get("/fees/ledger/class-overview/", { params });
+
+export const saveFeeSheet = (entries) =>
+  API.post("/fees/ledger/sheet-save/", { entries });
+
+export const getFeeReceipts = (studentId) =>
+  API.get("/fees/receipts/", { params: { student: studentId } });
+
+export const uploadFeeReceipt = (formData) =>
+  API.post("/fees/receipts/", formData);
+
+export const deleteFeeReceipt = (id) =>
+  API.delete(`/fees/receipts/${id}/`);
+
+export const getFeeEditRequests = (params = {}) =>
+  API.get("/fees/edit-requests/", { params });
+
+export const createFeeEditRequest = (data) =>
+  API.post("/fees/edit-requests/", data);
+
+export const approveFeeEditRequest = (id) =>
+  API.post(`/fees/edit-requests/${id}/approve/`);
+
+export const rejectFeeEditRequest = (id) =>
+  API.post(`/fees/edit-requests/${id}/reject/`);

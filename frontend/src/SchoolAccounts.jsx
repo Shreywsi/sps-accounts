@@ -12,7 +12,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
-  Plus, Search, Pencil, Trash2, Check, Lock, Settings, X,
+  Plus, Search, Pencil, Trash2, Check, Lock, Settings,
   TrendingUp, TrendingDown, Wallet, Landmark, Clock3,
   Download, ShieldCheck, UserCog, AlertTriangle, RotateCcw, BookOpen,
   GraduationCap, Building2, Send, BellRing,

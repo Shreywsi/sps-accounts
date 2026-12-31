@@ -1,12 +1,15 @@
 from django.db.models import Sum
 from django.utils.dateparse import parse_date
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.fees.models import Payment, StudentFee
+from apps.fees.permissions import IsOperatorOrAdmin
 
 
 class CollectionReportAPIView(APIView):
+    permission_classes = [IsOperatorOrAdmin]
 
     def get(self, request):
         start = request.GET.get("start")
@@ -15,10 +18,22 @@ class CollectionReportAPIView(APIView):
         payments = Payment.objects.filter(status="SUCCESS")
 
         if start:
-            payments = payments.filter(payment_datetime__date__gte=parse_date(start))
+            parsed_start = parse_date(start)
+            if not parsed_start:
+                return Response(
+                    {"error": "Invalid start date format. Use YYYY-MM-DD."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            payments = payments.filter(payment_datetime__date__gte=parsed_start)
 
         if end:
-            payments = payments.filter(payment_datetime__date__lte=parse_date(end))
+            parsed_end = parse_date(end)
+            if not parsed_end:
+                return Response(
+                    {"error": "Invalid end date format. Use YYYY-MM-DD."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            payments = payments.filter(payment_datetime__date__lte=parsed_end)
 
         total = payments.aggregate(total=Sum("amount"))["total"] or 0
 
@@ -38,6 +53,7 @@ class CollectionReportAPIView(APIView):
 
 
 class OutstandingReportAPIView(APIView):
+    permission_classes = [IsOperatorOrAdmin]
 
     def get(self, request):
         fees = StudentFee.objects.filter(balance__gt=0).select_related(
@@ -61,6 +77,7 @@ class OutstandingReportAPIView(APIView):
 
 class DueFeesReportAPIView(APIView):
     """Who owes what, including any accrued late fee — sorted most overdue first."""
+    permission_classes = [IsOperatorOrAdmin]
 
     def get(self, request):
         fees = (

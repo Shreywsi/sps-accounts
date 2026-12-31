@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Copy, Save, X, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { Plus, Edit, Trash2, X, ChevronDown, ChevronUp, Info } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   getFeeSessions,
@@ -8,7 +8,6 @@ import {
   getFeeHeads,
   getUniformItems,
   getClassMappings,
-  createFeeSession,
   createFeeCategoryGroup,
   createFeeHead,
   createUniformItem,
@@ -27,7 +26,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { getClasses } from "../api/academics";
 
-const TABS = ["Day Scholar", "Hostel", "Uniform", "Class Mappings", "Fee Settings"];
+const TABS = ["Day Scholar", "Uniform", "Class Mappings", "Fee Settings"];
 
 export default function FeeStructureManagement() {
   const { user } = useAuth();
@@ -40,7 +39,7 @@ export default function FeeStructureManagement() {
 
   const [activeTab, setActiveTab] = useState("Day Scholar");
   const [sessions, setSessions] = useState([]);
-  const [activeSession, setActiveSession] = useState(null);
+  const [, setActiveSession] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -126,9 +125,9 @@ export default function FeeStructureManagement() {
     if (!selectedSession) return;
 
     try {
-      if (activeTab === "Day Scholar" || activeTab === "Hostel") {
+      if (activeTab === "Day Scholar") {
         const [groupsRes, headsRes] = await Promise.all([
-          getFeeCategoryGroups({ session: selectedSession, boarding_type: activeTab === "Hostel" ? "hostel" : "day_scholar" }),
+          getFeeCategoryGroups({ session: selectedSession, boarding_type: "day_scholar" }),
           getFeeHeads({ session: selectedSession }),
         ]);
         setFeeGroups(groupsRes.data);
@@ -440,51 +439,6 @@ export default function FeeStructureManagement() {
         />
       )}
 
-      {activeTab === "Hostel" && (
-                <FeeStructureTab
-          groups={feeGroups}
-          heads={feeHeads}
-          isAdmin={isAdmin}
-          canManageHeads={canManageHeads}
-          boardingType="hostel"
-          onAddGroup={() => {
-            setEditingGroup({
-              name: "",
-              boarding_type: "hostel",
-              applicable_class_range: "",
-              display_order: 0,
-            });
-            setShowGroupModal(true);
-          }}
-                    onEditGroup={(group) => {
-            setEditingGroup(group);
-            setShowGroupModal(true);
-          }}
-          onDeleteGroup={handleDeleteGroup}
-          onAddHead={(groupId) => {
-            setEditingFeeHead({
-              group: groupId,
-              label: "",
-              frequency: "monthly",
-              amount: "",
-              is_mandatory: true,
-              display_order: 0,
-              notes: "",
-            });
-            setShowFeeHeadModal(true);
-          }}
-          onEditHead={(head) => {
-            setEditingFeeHead(head);
-            setShowFeeHeadModal(true);
-          }}
-          onDeleteHead={handleDeleteFeeHead}
-          calculateTotal={calculateTotal}
-          calculateAnnualEquivalent={calculateAnnualEquivalent}
-          calculateMonthlyTotal={calculateMonthlyTotal}
-          isHostel={true}
-        />
-      )}
-
       {activeTab === "Uniform" && (
         <UniformTab
           items={uniformItems}
@@ -727,7 +681,6 @@ function FeeHeadsTable({
   canManageHeads = isAdmin,
   onEdit,
   onDelete,
-  calculateTotal,
   calculateAnnualEquivalent,
   calculateMonthlyTotal,
   isHostel,
@@ -905,7 +858,7 @@ function UniformTab({
   );
 }
 
-function ClassMappingsTab({ mappings, feeGroups, schoolClasses, isAdmin, onAddMapping, onEditMapping, onDeleteMapping }) {
+function ClassMappingsTab({ mappings, isAdmin, onAddMapping, onEditMapping, onDeleteMapping }) {
   return (
     <div className="space-y-4">
       {isAdmin && (
@@ -925,7 +878,6 @@ function ClassMappingsTab({ mappings, feeGroups, schoolClasses, isAdmin, onAddMa
           <tr className="border-b">
             <th className="text-left py-2">Class</th>
             <th className="text-left py-2">Day Scholar Group</th>
-            <th className="text-left py-2">Hostel Group</th>
             {isAdmin && <th className="text-right py-2">Actions</th>}
           </tr>
         </thead>
@@ -935,9 +887,6 @@ function ClassMappingsTab({ mappings, feeGroups, schoolClasses, isAdmin, onAddMa
               <td className="py-2 font-medium">{mapping.class_name}</td>
               <td className="py-2">
                 {mapping.day_scholar_group_details?.name || "-"}
-              </td>
-              <td className="py-2">
-                {mapping.hostel_group_details?.name || "-"}
               </td>
               {isAdmin && (
                 <td className="py-2 text-right">
@@ -973,6 +922,7 @@ function ClassMappingsTab({ mappings, feeGroups, schoolClasses, isAdmin, onAddMa
 function FeeSettingsTab({ settings, isAdmin, saving, onSave }) {
   const [feeDueDay, setFeeDueDay] = useState("10");
   const [lateFeePerDay, setLateFeePerDay] = useState("10");
+  const [defaultCabFee, setDefaultCabFee] = useState("1500");
 
   // Populate the form once the singleton settings row has loaded (or
   // whenever it's refreshed after a save elsewhere).
@@ -980,12 +930,17 @@ function FeeSettingsTab({ settings, isAdmin, saving, onSave }) {
     if (settings) {
       setFeeDueDay(String(settings.fee_due_day ?? "10"));
       setLateFeePerDay(String(settings.late_fee_per_day ?? "10"));
+      setDefaultCabFee(String(settings.default_cab_fee ?? "1500"));
     }
   }, [settings]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave({ fee_due_day: feeDueDay, late_fee_per_day: lateFeePerDay });
+    onSave({
+      fee_due_day: feeDueDay,
+      late_fee_per_day: lateFeePerDay,
+      default_cab_fee: defaultCabFee,
+    });
   };
 
   if (!settings) {
@@ -1008,7 +963,7 @@ function FeeSettingsTab({ settings, isAdmin, saving, onSave }) {
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white border rounded-lg p-6 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Fee Due Day
@@ -1048,6 +1003,25 @@ function FeeSettingsTab({ settings, isAdmin, saving, onSave }) {
               is fully paid.
             </p>
           </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Default Cab Fee (₹)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={defaultCabFee}
+              onChange={(e) => setDefaultCabFee(e.target.value)}
+              disabled={!isAdmin}
+              className="w-full border rounded-md px-3 py-2 text-sm disabled:bg-gray-50 disabled:text-gray-500"
+              required
+            />
+            <p className="text-xs text-gray-400 mt-1">
+              Fixed cab fee applied to all students (default ₹1500) unless overridden per student.
+            </p>
+          </div>
         </div>
 
         {isAdmin ? (
@@ -1081,14 +1055,13 @@ function MappingModal({ mapping, feeGroups, schoolClasses, onClose, onSave }) {
   );
 
   const dayScholarGroups = feeGroups.filter((g) => g.boarding_type === "day_scholar");
-  const hostelGroups = feeGroups.filter((g) => g.boarding_type === "hostel");
 
   const handleSubmit = (e) => {
     e.preventDefault();
     onSave({
       ...formData,
       day_scholar_group: formData.day_scholar_group || null,
-      hostel_group: formData.hostel_group || null,
+      hostel_group: null,
     });
   };
 
@@ -1136,22 +1109,6 @@ function MappingModal({ mapping, feeGroups, schoolClasses, onClose, onSave }) {
             >
               <option value="">None</option>
               {dayScholarGroups.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">Hostel Fee Group</label>
-            <select
-              value={formData.hostel_group || ""}
-              onChange={(e) => setFormData({ ...formData, hostel_group: e.target.value })}
-              className="w-full border rounded-md px-3 py-2"
-            >
-              <option value="">None</option>
-              {hostelGroups.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
                 </option>

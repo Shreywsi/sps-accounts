@@ -6,10 +6,10 @@ import ForgotPassword from "../pages/ForgotPassword";
 import ResetPassword from "../pages/ResetPassword";
 import Dashboard from "../pages/Dashboard";
 import Students from "../pages/Students";
-import PendingUsers from "../pages/PendingUsers";
 import NotFound from "../pages/NotFound";
-import ExpenseReports from "../pages/ExpenseReports";
-import Messages from "../pages/Messages";
+import Salary from "../pages/Salary";
+import Books from "../pages/Books";
+import StudentFeeSheet from "../pages/StudentFeeSheet";
 
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -32,7 +32,6 @@ import AdminEventReview from '../pages/AdminEventReview';
 import FinancialDashboard from "../features/dashboard/FinancialDashboard";
 import StudentDetailWithFees from "../features/students/StudentDetailWithFees";
 import FeeStructureManagement from "../pages/FeeStructureManagement";
-import NewFeeCollection from "../pages/NewFeeCollection";
 
 // /operator/students/:id used to render its own full copy of the student
 // detail page. It's the same page as /students/:id (RoleLayout already
@@ -100,23 +99,23 @@ export default function AppRoutes() {
       />
 
       <Route
-        path="/pending-users"
+        path="/salary"
         element={
           <ProtectedRoute allowedRole="ADMIN">
             <AdminLayout>
-              <PendingUsers />
+              <Salary />
             </AdminLayout>
           </ProtectedRoute>
         }
       />
 
       <Route
-        path="/expenses/reports"
+        path="/books"
         element={
-          <ProtectedRoute allowedRole="ADMIN">
-            <AdminLayout>
-              <ExpenseReports />
-            </AdminLayout>
+          <ProtectedRoute allowedRole={["ADMIN", "OPERATOR"]}>
+            <RoleLayout>
+              <Books />
+            </RoleLayout>
           </ProtectedRoute>
         }
       />
@@ -133,23 +132,12 @@ export default function AppRoutes() {
       />
 
       <Route
-        path="/fee-collection"
+        path="/fee-sheet"
         element={
           <ProtectedRoute allowedRole={["ADMIN", "OPERATOR"]}>
             <RoleLayout>
-              <NewFeeCollection />
+              <StudentFeeSheet />
             </RoleLayout>
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/messages"
-        element={
-          <ProtectedRoute allowedRole="ADMIN">
-            <AdminLayout>
-              <Messages />
-            </AdminLayout>
           </ProtectedRoute>
         }
       />
@@ -210,27 +198,6 @@ export default function AppRoutes() {
       />
 
       <Route
-        path="/operator/expenses"
-        element={
-          <ProtectedRoute allowedRole="OPERATOR">
-            <OperatorLayout>
-              <OperatorLedgerSheet />
-            </OperatorLayout>
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/operator/messages"
-        element={
-          <ProtectedRoute allowedRole="OPERATOR">
-            <OperatorLayout>
-              <Messages />
-            </OperatorLayout>
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/operator/financial-dashboard"
         element={
           <ProtectedRoute allowedRole="OPERATOR">
@@ -279,6 +246,28 @@ export default function AppRoutes() {
           <ProtectedRoute allowedRole="OPERATOR">
             <OperatorLayout>
               <OperatorEventDetail />
+            </OperatorLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/operator/books"
+        element={
+          <ProtectedRoute allowedRole="OPERATOR">
+            <OperatorLayout>
+              <Books />
+            </OperatorLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/operator/fee-sheet"
+        element={
+          <ProtectedRoute allowedRole="OPERATOR">
+            <OperatorLayout>
+              <StudentFeeSheet />
             </OperatorLayout>
           </ProtectedRoute>
         }

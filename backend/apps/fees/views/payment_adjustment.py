@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.db import transaction
 from rest_framework import mixins, viewsets
 from django_filters.rest_framework import DjangoFilterBackend
 
@@ -27,12 +28,17 @@ class PaymentAdjustmentViewSet(
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["original_payment"]
 
+    @transaction.atomic
     def perform_create(self, serializer):
+        from apps.fees.models import MonthlyFeeRecord
+
         adjustment = serializer.save(created_by=self.request.user)
 
         payment = adjustment.original_payment
-        record = payment.monthly_fee_record
-        if record is not None:
+        if payment.monthly_fee_record_id is not None:
+            record = MonthlyFeeRecord.objects.select_for_update().get(
+                pk=payment.monthly_fee_record_id
+            )
             record.amount_paid += Decimal(str(adjustment.adjustment_amount))
             record.recalculate()
 

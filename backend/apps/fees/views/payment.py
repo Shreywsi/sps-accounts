@@ -1,12 +1,15 @@
 from rest_framework import viewsets
 
 from apps.fees.models import Payment
+from apps.fees.permissions import IsOperatorOrAdmin
 from apps.fees.serializers import PaymentSerializer
 from apps.fees.services import PaymentService
 from apps.notifications.utils import notify_admins
 
 
 class PaymentViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsOperatorOrAdmin]
+    http_method_names = ["get", "post", "head", "options"]
 
     queryset = (
         Payment.objects

@@ -422,12 +422,11 @@ export default function StudentForm({ student, onSuccess, onCancel }) {
               </label>
               <select
                 name="boarding_type"
-                value={form.boarding_type}
-                onChange={handleChange}
-                className="w-full border rounded-md px-3 py-2 text-sm"
+                value="day_scholar"
+                disabled
+                className="w-full border rounded-md px-3 py-2 text-sm bg-gray-100 text-gray-600"
               >
                 <option value="day_scholar">Day Scholar</option>
-                <option value="hostel">Hostel</option>
               </select>
             </div>
 

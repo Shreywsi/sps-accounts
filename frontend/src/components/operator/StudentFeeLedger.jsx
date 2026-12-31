@@ -56,15 +56,6 @@ function getPendingAmount(row) {
     );
 }
 
-function getApprovedAmountFromPayments(row) {
-  return (row?.payments || [])
-    .filter((payment) => payment.status === "APPROVED")
-    .reduce(
-      (sum, payment) => sum + numberValue(payment.amount),
-      0
-    );
-}
-
 export default function StudentFeeLedger({ student }) {
   const [academicStartYear, setAcademicStartYear] = useState(
     getCurrentAcademicStartYear()

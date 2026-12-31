@@ -6,7 +6,7 @@ from apps.fees.models.fee_settings import FeeSettings
 class FeeSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = FeeSettings
-        fields = ["id", "fee_due_day", "late_fee_per_day", "updated_at"]
+        fields = ["id", "fee_due_day", "late_fee_per_day", "default_cab_fee", "updated_at"]
         read_only_fields = ["id", "updated_at"]
 
     def validate_fee_due_day(self, value):
@@ -20,5 +20,12 @@ class FeeSettingsSerializer(serializers.ModelSerializer):
         if value < 0:
             raise serializers.ValidationError(
                 "Late fee per day cannot be negative."
+            )
+        return value
+
+    def validate_default_cab_fee(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Default cab fee cannot be negative."
             )
         return value
